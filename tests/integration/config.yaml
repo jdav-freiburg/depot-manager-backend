@@ -1,0 +1,57 @@
+# Backend config for the integration test stack (mounted into the containers, see docker-compose.yaml).
+# This file replaces src/depot_server/config.yaml completely (no merging): it must contain every
+# required setting of depot_server.config.Config. A missing one makes the `migrate` service fail
+# with a validation error naming the field.
+
+frontend_base_url: http://localhost:4201
+allow_origins: []
+
+return_reservation_reminder_cron_time: 10:00:00
+reservation_code_length: 6
+reservation_code_chars: "123456789"
+reservation_automatic_return: True
+debug: false
+log_level: "DEBUG"
+device_api_key: 'integration-test-key'
+
+# Legacy, not part of the stack; nothing connects to it.
+mongo:
+  uri: mongodb://unused/depot
+
+# Authentication is disabled via NO_AUTH in docker-compose.yaml; values are placeholders.
+oauth2:
+  server_metadata_url: 'http://unused/.well-known/openid-configuration'
+  client_id: 'depot'
+  client_secret: 'unused'
+  request_token_url: ""
+  request_token_params: ""
+  access_token_url: ""
+  access_token_params: ""
+  refresh_token_url: ""
+  refresh_token_params: ""
+  authorize_url: ""
+  authorize_params: ""
+  api_base_url: ""
+
+# Mailpit catches all mails, see the `mailbox` fixture.
+mail:
+  host: mailpit
+  sender: "depot@integration.test"
+  port: 1025
+  ssl: false
+  starttls: false
+  keyfile: null
+  certfile: null
+  user: ""
+  password: ""
+
+db:
+  engine: "postgresql"
+  host: postgres
+  port: 5432
+  username: depot
+  password: depot
+  database: depot
+
+cosmetics:
+  tag_default_color: "#000000"

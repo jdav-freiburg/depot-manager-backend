@@ -79,6 +79,9 @@ def load_config(
         lower_key = env_key.lower()
         if lower_key.startswith(env_prefix):
             lower_key = lower_key[len(env_prefix):]
+            if lower_key == 'file':
+                # API_CONFIG_FILE selects the config file (see DEFAULT_PATH), it is not a setting
+                continue
 
             _assign_key(
                 config, lower_key, yaml.load(io.StringIO(env_val), Loader=yaml.SafeLoader), env_prefix[:-1]
