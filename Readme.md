@@ -20,9 +20,10 @@ See [depot-manager-frontend](https://github.com/jdav-freiburg/depot-manager-fron
 If you're using VSCode, run the `API no auth` target for local development and 
 disabled authentication logic.
 
-You can also use [just](https://just.systems/man/en/) to run some targets.
-The most simple one is `just run` which starts the backend unauthenticated.
-To see all just targets run `just -l`
+You can also use `make` to run some targets.
+The most simple one is `make run` which starts the backend unauthenticated.
+Run the unittests with `make test`.
+To see all make targets run `make help`
 
 ## Altering the data model
 
