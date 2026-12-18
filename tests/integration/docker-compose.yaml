@@ -1,0 +1,91 @@
+# Stack for the integration tests. Started via `make integration_up` (project name `depot-it`).
+# Tests run on the host and talk to the services through the published ports below
+# (see tests/integration/settings.py for the matching defaults).
+#
+# Legacy MongoDB is intentionally not part of this stack.
+
+x-backend-env: &backend-env
+  NO_AUTH: "1"
+  # All backend settings live in tests/integration/config.yaml.
+  API_CONFIG_FILE: /config/config.yaml
+
+x-backend-config: &backend-config
+  - ./config.yaml:/config/config.yaml:ro
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: depot
+      POSTGRES_PASSWORD: depot
+      POSTGRES_DB: depot
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U depot -d depot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # SMTP catcher: the backend sends all mails here, tests read them via the HTTP API.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "58025:8025"   # HTTP API / web UI
+      - "51025:1025"   # SMTP (handy for debugging from the host)
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot job: apply database migrations before the backend starts.
+  migrate:
+    build:
+      context: ../..
+    image: depot-backend:integration
+    environment: *backend-env
+    volumes: *backend-config
+    command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ../..
+    image: depot-backend:integration
+    environment: *backend-env
+    volumes: *backend-config
+    ports:
+      - "58000:80"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/v1/depot/version')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Future extension point: background workers (e.g. celery) and their broker go here.
+  # Use the same image and environment as the backend so they share config, and point
+  # their SMTP at mailpit so the `mailbox` fixture sees their mails too.
+  #
+  # redis:
+  #   image: redis:7-alpine
+  #
+  # worker:
+  #   image: depot-backend:integration
+  #   environment: *backend-env
+  #   volumes: *backend-config
+  #   command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
+  #   depends_on:
+  #     migrate:
+  #       condition: service_completed_successfully
+  #     redis:
+  #       condition: service_started

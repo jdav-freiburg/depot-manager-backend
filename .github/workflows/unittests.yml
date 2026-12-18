@@ -1,0 +1,24 @@
+name: Unittests
+
+on:
+  pull_request:
+
+jobs:
+  unittests:
+    name: Run unittests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run unittests
+        run: make test

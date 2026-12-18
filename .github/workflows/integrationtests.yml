@@ -1,0 +1,96 @@
+name: Integration tests
+
+on:
+  pull_request:
+
+env:
+  IMAGE: depot-backend:integration
+
+jobs:
+  build-package:
+    name: Build python package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: dist/
+          if-no-files-found: error
+
+  build-image:
+    name: Build docker image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: ${{ env.IMAGE }}
+          outputs: type=docker,dest=${{ runner.temp }}/backend-image.tar
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-image
+          path: ${{ runner.temp }}/backend-image.tar
+          if-no-files-found: error
+
+  integrationtests:
+    name: Run integration tests
+    needs: build-image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-image
+          path: ${{ runner.temp }}
+
+      - name: Load image
+        run: docker load --input ${{ runner.temp }}/backend-image.tar
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: uv sync --locked
+
+      - name: Start integration stack with the built image
+        run: make integration_up IT_UP_FLAGS=--no-build
+
+      - name: Run integration tests
+        run: uv run --locked pytest tests/integration/test
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f tests/integration/docker-compose.yaml -p depot-it logs
+
+      - name: Stop integration stack
+        if: always()
+        run: make integration_down
