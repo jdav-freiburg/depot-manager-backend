@@ -17,8 +17,7 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_get_item_groups_calls_repo(client):
+def test_get_item_groups_calls_repo(client):
     """Test GET /item_group calls ItemGroupRepo.get_all"""
     ig_id = uuid4()
     mock_db_ig = MagicMock()
@@ -44,8 +43,7 @@ async def test_get_item_groups_calls_repo(client):
             assert data[0]["name"] == "Group A"
 
 
-@pytest.mark.asyncio
-async def test_get_item_group_by_id_calls_repo(client):
+def test_get_item_group_by_id_calls_repo(client):
     """Test GET /item_group/{id} calls ItemGroupRepo.get_by_id with correct id"""
     ig_id = uuid4()
     mock_db_ig = MagicMock()
@@ -71,8 +69,7 @@ async def test_get_item_group_by_id_calls_repo(client):
             assert data["id_prefix"] == "SG"
 
 
-@pytest.mark.asyncio
-async def test_get_item_group_not_found(client):
+def test_get_item_group_not_found(client):
     """Test GET /item_group/{id} returns 404 when not found"""
     ig_id = uuid4()
 
@@ -84,8 +81,7 @@ async def test_get_item_group_not_found(client):
         assert response.json()["detail"] == "ItemGroup not found"
 
 
-@pytest.mark.asyncio
-async def test_create_item_group_calls_repo(client):
+def test_create_item_group_calls_repo(client):
     """Test POST /item_group calls ItemGroupRepo.create with correct parameters"""
     ig_id = uuid4()
     mock_db_ig = MagicMock()
@@ -117,8 +113,7 @@ async def test_create_item_group_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_update_item_group_calls_repo(client):
+def test_update_item_group_calls_repo(client):
     """Test PUT /item_group/{id} calls ItemGroupRepo.update_item_group with correct parameters"""
     ig_id = uuid4()
     mock_db_ig = MagicMock()
@@ -152,8 +147,7 @@ async def test_update_item_group_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_delete_item_group_calls_repo(client):
+def test_delete_item_group_calls_repo(client):
     """Test DELETE /item_group/{id} calls ItemGroupRepo.delete_by_id with correct id"""
     ig_id = uuid4()
 
@@ -165,8 +159,7 @@ async def test_delete_item_group_calls_repo(client):
         assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_item_group_from_orm_called(client):
+def test_item_group_from_orm_called(client):
     """Test that item_group_from_orm is called for response transformation"""
     ig_id = uuid4()
     mock_db_ig = MagicMock()

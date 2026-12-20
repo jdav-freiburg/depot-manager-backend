@@ -50,8 +50,7 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_get_tags_calls_repo_get_all(client):
+def test_get_tags_calls_repo_get_all(client):
     """Test GET /tag calls TagRepo.get_all_tags with correct parameters"""
     tag_id = uuid4()
     mock_db_tag = MagicMock()
@@ -73,8 +72,7 @@ async def test_get_tags_calls_repo_get_all(client):
         assert data[0]["name"] == "test_tag"
 
 
-@pytest.mark.asyncio
-async def test_get_tag_by_id_calls_repo(client):
+def test_get_tag_by_id_calls_repo(client):
     """Test GET /tag/{tag_id} calls TagRepo.get_tag_by_id with correct id"""
     tag_id = uuid4()
     mock_db_tag = MagicMock()
@@ -95,8 +93,7 @@ async def test_get_tag_by_id_calls_repo(client):
         assert data["name"] == "single_tag"
 
 
-@pytest.mark.asyncio
-async def test_get_tag_not_found(client):
+def test_get_tag_not_found(client):
     """Test GET /tag/{tag_id} returns 404 when tag not found"""
     tag_id = uuid4()
 
@@ -108,8 +105,7 @@ async def test_get_tag_not_found(client):
         assert response.json()["detail"] == "Tag not found"
 
 
-@pytest.mark.asyncio
-async def test_create_tag_calls_repo(client):
+def test_create_tag_calls_repo(client):
     """Test POST /tag calls TagRepo.create_tag with correct parameters"""
     tag_id = uuid4()
     mock_db_tag = MagicMock()
@@ -137,8 +133,7 @@ async def test_create_tag_calls_repo(client):
         assert data["name"] == "new_tag"
 
 
-@pytest.mark.asyncio
-async def test_update_tag_calls_repo(client):
+def test_update_tag_calls_repo(client):
     """Test PUT /tag/{tag_id} calls TagRepo.update_tag with correct parameters"""
     tag_id = uuid4()
     mock_db_tag = MagicMock()
@@ -168,8 +163,7 @@ async def test_update_tag_calls_repo(client):
         assert data["name"] == "updated_tag"
 
 
-@pytest.mark.asyncio
-async def test_delete_tag_calls_repo(client):
+def test_delete_tag_calls_repo(client):
     """Test DELETE /tag/{tag_id} calls TagRepo.delete_tag with correct id"""
     tag_id = uuid4()
 
@@ -182,8 +176,7 @@ async def test_delete_tag_calls_repo(client):
         assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_get_tag_response_normalizes_color(client):
+def test_get_tag_response_normalizes_color(client):
     """Test that Tag response model normalizes colors to lowercase"""
     tag_id = uuid4()
     mock_db_tag = MagicMock()

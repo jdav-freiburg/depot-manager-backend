@@ -17,8 +17,7 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_get_storage_locations_calls_repo(client):
+def test_get_storage_locations_calls_repo(client):
     loc_id = uuid4()
     mock_db_loc = MagicMock()
     mock_db_loc.pk = loc_id
@@ -46,8 +45,7 @@ async def test_get_storage_locations_calls_repo(client):
             assert data[0]["name"] == "Loc A"
 
 
-@pytest.mark.asyncio
-async def test_get_storage_location_by_id_calls_repo(client):
+def test_get_storage_location_by_id_calls_repo(client):
     loc_id = uuid4()
     mock_db_loc = MagicMock()
     mock_db_loc.pk = loc_id
@@ -73,8 +71,7 @@ async def test_get_storage_location_by_id_calls_repo(client):
             assert data["is_subject_to_issuance"] is True
 
 
-@pytest.mark.asyncio
-async def test_get_storage_location_not_found(client):
+def test_get_storage_location_not_found(client):
     loc_id = uuid4()
     with patch("depot_server.api2.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = None
@@ -83,8 +80,7 @@ async def test_get_storage_location_not_found(client):
         assert response.json()["detail"] == "Storage location not found"
 
 
-@pytest.mark.asyncio
-async def test_create_storage_location_calls_repo(client):
+def test_create_storage_location_calls_repo(client):
     loc_id = uuid4()
     now = datetime.now()
 
@@ -115,8 +111,7 @@ async def test_create_storage_location_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_update_storage_location_calls_repo_and_saves(client):
+def test_update_storage_location_calls_repo_and_saves(client):
     loc_id = uuid4()
     mock_db_loc = MagicMock()
     mock_db_loc.pk = loc_id
@@ -148,8 +143,7 @@ async def test_update_storage_location_calls_repo_and_saves(client):
                 assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_delete_storage_location_calls_repo(client):
+def test_delete_storage_location_calls_repo(client):
     loc_id = uuid4()
     with patch("depot_server.api2.storage_location.StorageLocationRepo.delete_by_id",
                new_callable=AsyncMock) as mock_delete:
