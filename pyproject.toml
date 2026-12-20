@@ -43,6 +43,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests/unittest"]
 asyncio_default_fixture_loop_scope = "function"
+markers = ["slow: builds artifacts, slow"]
 
 [build-system]
 requires = ["hatchling"]
@@ -61,6 +62,10 @@ path = "util/hatchling_git_hook.py"
 
 [tool.hatch.build.targets.sdist]
 include = ["src"]
+exclude = ["src/depot_server/devtools"]
 
 [tool.hatch.build.targets.sdist.force-include]
 "build/version.py" = "src/depot_server/dynamic_version.py"
+
+[tool.hatch.build.targets.wheel]
+exclude = ["src/depot_server/devtools"]
