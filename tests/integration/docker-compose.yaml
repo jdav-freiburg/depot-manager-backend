@@ -5,12 +5,15 @@
 # Legacy MongoDB is intentionally not part of this stack.
 
 x-backend-env: &backend-env
-  NO_AUTH: "1"
-  # All backend settings live in tests/integration/config.yaml.
-  API_CONFIG_FILE: /config/config.yaml
-
-x-backend-config: &backend-config
-  - ./config.yaml:/config/config.yaml:ro
+  # Packaged src/depot_server/config.yaml plus overrides (API_CONFIG_<KEY>, values parsed as YAML).
+  # Real auth: tokens come from the fake IdP, there is no auth bypass.
+  API_CONFIG_DB: "{engine: postgresql, host: postgres, port: 5432, username: depot, password: depot, database: depot}"
+  API_CONFIG_MAIL: '{host: mailpit, port: 1025, sender: depot@integration.test, ssl: false, starttls: false, keyfile: null, certfile: null, user: "", password: ""}'
+  API_CONFIG_OAUTH2_SERVER_METADATA_URL: http://fake-idp:8080/.well-known/openid-configuration
+  API_CONFIG_OAUTH2_CLIENT_ID: depot-it
+  API_CONFIG_FRONTEND_BASE_URL: http://localhost:4201
+  API_CONFIG_DEBUG: "false"
+  API_CONFIG_LOG_LEVEL: DEBUG
 
 services:
   postgres:
@@ -31,12 +34,25 @@ services:
 
   # SMTP catcher: the backend sends all mails here, tests read them via the HTTP API.
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     ports:
       - "58025:8025"   # HTTP API / web UI
       - "51025:1025"   # SMTP (handy for debugging from the host)
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Fake OIDC IdP: serves discovery + JWKS to the backend, mints tokens for the tests.
+  fake-idp:
+    build: ./fake_idp
+    environment:
+      FAKE_IDP_ISSUER: http://fake-idp:8080
+    ports:
+      - "58080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/.well-known/openid-configuration')"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -47,10 +63,11 @@ services:
       context: ../..
     image: depot-backend:integration
     environment: *backend-env
-    volumes: *backend-config
     command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
     depends_on:
       postgres:
+        condition: service_healthy
+      fake-idp:
         condition: service_healthy
 
   backend:
@@ -58,13 +75,14 @@ services:
       context: ../..
     image: depot-backend:integration
     environment: *backend-env
-    volumes: *backend-config
     ports:
       - "58000:80"
     depends_on:
       migrate:
         condition: service_completed_successfully
       mailpit:
+        condition: service_healthy
+      fake-idp:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/v1/depot/version')"]
@@ -82,7 +100,6 @@ services:
   # worker:
   #   image: depot-backend:integration
   #   environment: *backend-env
-  #   volumes: *backend-config
   #   command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
   #   depends_on:
   #     migrate:

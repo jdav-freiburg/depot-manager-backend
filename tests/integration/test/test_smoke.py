@@ -28,3 +28,17 @@ async def test_tag_roundtrip_api_to_db(api, db):
 
 def test_mailbox_reachable(mailbox):
     assert mailbox.messages() == []
+
+
+# Expectations follow the current (old) helper/auth.py; the auth rewrite
+# (auth plan Task 15) replaces them. If CI disagrees, report it, do not bend the expectation.
+def test_v1_users_without_token_rejected(anon):
+    resp = anon("v1").get("/users")
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Not authenticated"
+
+
+def test_v1_users_token_accepted_roles_read(api_as):
+    resp = api_as(roles=[], version="v1").get("/users")
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Not admin"

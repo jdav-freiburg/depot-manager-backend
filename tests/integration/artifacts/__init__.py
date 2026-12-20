@@ -5,6 +5,7 @@ tests/integration/conftest.py:
 
 - ``database``: rows in Postgres
 - ``mailbox``: mails caught by Mailpit
+- ``tokens``: access tokens minted by the fake IdP (see ``api`` / ``api_as`` / ``anon``)
 
 To add a new channel (e.g. celery task results, uploaded files, webhooks), add the
 service to docker-compose.yaml, write a small client module here (with a ``reset()``

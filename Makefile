@@ -23,14 +23,18 @@ IT_COMPOSE := docker compose -f tests/integration/docker-compose.yaml -p depot-i
 # CI passes IT_UP_FLAGS=--no-build to use an already loaded depot-backend:integration image
 IT_UP_FLAGS ?= --build
 
-integration_up: ## start the integration test stack (postgres, mailpit, backend), building the image
-	$(IT_COMPOSE) up -d --wait $(IT_UP_FLAGS)
+IT_UP = $(IT_COMPOSE) up -d --wait $(IT_UP_FLAGS)
+
+integration_up: ## start the integration test stack (postgres, mailpit, backend, fake IdP), building the image
+	$(IT_UP)
 
 integration_down: ## stop the integration test stack and remove its volumes
 	$(IT_COMPOSE) down -v
 
-integration: integration_up ## run the integration tests against a fresh stack, then tear it down
-	uv run --locked pytest tests/integration/test; status=$$?; $(IT_COMPOSE) down -v; exit $$status
+integration: ## run the integration tests against a fresh stack, then tear it down (always)
+	$(IT_UP); status=$$?; \
+	if [ $$status -ne 0 ]; then $(IT_COMPOSE) logs; else uv run --locked pytest tests/integration/test; status=$$?; fi; \
+	$(IT_COMPOSE) down -v; exit $$status
 
 help: ## list all targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\n", $$1, $$2}'
