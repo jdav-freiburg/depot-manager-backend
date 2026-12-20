@@ -11,6 +11,7 @@ x-backend-env: &backend-env
   API_CONFIG_MAIL: '{host: mailpit, port: 1025, sender: depot@integration.test, ssl: false, starttls: false, keyfile: null, certfile: null, user: "", password: ""}'
   API_CONFIG_OAUTH2_SERVER_METADATA_URL: http://fake-idp:8080/.well-known/openid-configuration
   API_CONFIG_OAUTH2_CLIENT_ID: depot-it
+  API_CONFIG_DIRECTORY: "{type: authentik, authentik: {base_url: http://fake-idp:8080, token: integration-token}}"
   API_CONFIG_FRONTEND_BASE_URL: http://localhost:4201
   API_CONFIG_DEBUG: "false"
   API_CONFIG_LOG_LEVEL: DEBUG
