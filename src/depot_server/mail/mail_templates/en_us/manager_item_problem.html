@@ -1,10 +1,10 @@
 Material Problem(s) / Comment(s)
 <html>
   <body>
-    <p>Hello ${user.get('given_name', user.get('name', '')) | h},</p>
+    <p>Hello ${user.name | h},</p>
     <p></p>
-    <p>${' ' + sender['name'] if 'name' in sender else 'Somebody' | h} reported problems
-      % if reservation is None:
+    <p>${sender.name or 'Somebody' | h} reported problems
+      % if reservation is not None:
         in reservation <a href="${config.frontend_base_url}/reservations/${reservation.id}">${reservation.name | h} (${reservation.start.strftime('%Y-%m-%d %H:%M')} - ${reservation.end.strftime('%Y-%m-%d %H:%M')})</a>
       % endif
       :

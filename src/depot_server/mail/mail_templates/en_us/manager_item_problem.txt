@@ -1,8 +1,8 @@
 Material Problem(s) / Comment(s)
-Hello ${user.get('given_name', user.get('name', ''))},
+Hello ${user.name},
 
-${' ' + sender['name'] if 'name' in sender else 'Somebody'} reported problems
-% if reservation is None:
+${sender.name or 'Somebody'} reported problems
+% if reservation is not None:
  in reservation <a href="${config.frontend_base_url}/reservations/${reservation.id}">${reservation.name} (${reservation.start.strftime('%Y-%m-%d %H:%M')} - ${reservation.end.strftime('%Y-%m-%d %H:%M')})</a>
 % endif
 :
