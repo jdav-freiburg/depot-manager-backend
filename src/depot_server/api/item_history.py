@@ -2,13 +2,12 @@ from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
-from authlib.oidc.core import UserInfo
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pymongo import DESCENDING, ASCENDING
 
 from depot_server.api.models import ItemState
 from depot_server.db import collections
-from depot_server.helper.auth import Authentication
+from depot_server.auth import get_current_user
 
 router = APIRouter()
 
@@ -17,6 +16,7 @@ router = APIRouter()
     '/items/{item_id}/history',
     tags=['Item'],
     response_model=List[ItemState],
+    dependencies=[Depends(get_current_user)],
 )
 async def get_item_history(
         item_id: UUID,
@@ -26,7 +26,6 @@ async def get_item_history(
         limit_after_end: Optional[int] = Query(None, gt=0),
         offset: Optional[int] = Query(None),
         limit: Optional[int] = Query(None),
-        _user: UserInfo = Depends(Authentication()),
 ) -> List[ItemState]:
     if not await collections.item_collection.exists({'_id': item_id}):
         raise HTTPException(404, f"Item {item_id} not found")
@@ -87,13 +86,13 @@ async def get_item_history(
     '/items/histories',
     tags=['Item'],
     response_model=List[ItemState],
+    dependencies=[Depends(get_current_user)],
 )
 async def get_items_histories(
         start: Optional[datetime] = Query(None),
         end: Optional[datetime] = Query(None),
         offset: Optional[int] = Query(None),
         limit: Optional[int] = Query(None),
-        _user: UserInfo = Depends(Authentication()),
 ) -> List[ItemState]:
     query: dict = {}
     if start is not None:

@@ -3,15 +3,15 @@ from datetime import date
 from typing import List, Optional, Set, Dict
 from uuid import UUID, uuid4
 
-from authlib.oidc.core import UserInfo
 from fastapi import APIRouter, Depends, Body, Query, HTTPException, BackgroundTasks, Response
 from pymongo import DESCENDING, ASCENDING
 
 from depot_server.api.models import Reservation, ReservationInWrite, ReservationActionInWrite, ReservationState, \
     ReservationAction, ReservationItem
+from depot_server.auth import CurrentUser, Permission, get_current_user
+from depot_server.auth.ownership import can_read_reservation, can_edit_reservation, can_do_reservation_action
 from depot_server.config import config
 from depot_server.db import collections, DbReservation, DbItem, DbItemReservation
-from depot_server.helper.auth import Authentication
 from depot_server.mail.manager_item_problem import send_manager_item_problem, ProblemItem
 
 router = APIRouter()
@@ -60,13 +60,13 @@ async def get_reservations(
         limit_before_start: Optional[int] = Query(None, gt=0),
         limit_after_end: Optional[int] = Query(None, gt=0),
         include_items: Optional[bool] = Query(False),
-        _user: UserInfo = Depends(Authentication()),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> List[Reservation]:
     query: dict = {}
     if for_user is not None:
         query['user_id'] = for_user
     elif not all_users:
-        query['user_id'] = _user['sub']
+        query['user_id'] = _user.id
     if not include_inactive:
         query['active'] = True
     if limit_before_start is not None:
@@ -143,7 +143,7 @@ async def get_reservations_items(
         start: date = Query(...),
         end: date = Query(...),
         skip_reservation_id: Optional[UUID] = Query(None),
-        _user: UserInfo = Depends(Authentication()),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> List[UUID]:
     if skip_reservation_id is None:
         skip_id: dict = {}
@@ -172,7 +172,7 @@ async def get_reservations_items(
 )
 async def get_reservation(
         reservation_id: UUID,
-        _user: UserInfo = Depends(Authentication()),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> Reservation:
     reservation = await collections.reservation_collection.find_one({'_id': reservation_id})
     if reservation is None:
@@ -182,10 +182,7 @@ async def get_reservation(
         async for item_reservation in
         collections.item_reservation_collection.find({'reservation_id': reservation_id})
     ]
-    if reservation.user_id != _user['sub'] and (
-            reservation.team_id not in _user.get(config.oauth2.teams_property, []) or
-            reservation.team_id is None
-    ) and 'admin' not in _user['roles']:
+    if not can_read_reservation(_user, reservation):
         return Reservation.model_validate({**reservation.model_dump(exclude={'code'}), 'items': items}, from_attributes=True)
     return Reservation.model_validate({**reservation.model_dump(), 'items': items}, from_attributes=True)
 
@@ -198,13 +195,13 @@ async def get_reservation(
 )
 async def create_reservation(
         reservation: ReservationInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_userinfo=True)),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> Reservation:
-    if reservation.team_id is not None and reservation.team_id not in _user.get(config.oauth2.teams_property, []):
+    if reservation.team_id is not None and reservation.team_id not in _user.teams:
         raise HTTPException(400, f"User is not in team {reservation.team_id}")
     if reservation.user_id is None:
-        reservation.user_id = _user['sub']
-    elif reservation.user_id != _user['sub'] and 'admin' not in _user['roles']:
+        reservation.user_id = _user.id
+    elif reservation.user_id != _user.id and not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, f"Cannot set user {reservation.user_id}")
     if len(reservation.items) == 0:
         raise HTTPException(400, "Cannot create reservation without items")
@@ -250,29 +247,26 @@ async def create_reservation(
 async def update_reservation(
         reservation_id: UUID,
         reservation: ReservationInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_userinfo=True)),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> Reservation:
     db_reservation = await collections.reservation_collection.find_one({'_id': reservation_id})
     if db_reservation is None:
         raise HTTPException(404, f"Reservation {reservation_id} not found")
-    if db_reservation.user_id != _user['sub'] and (
-            db_reservation.team_id not in _user.get(config.oauth2.teams_property, []) or
-            db_reservation.team_id is None
-    ) and 'admin' not in _user['roles']:
+    if not can_edit_reservation(_user, db_reservation):
         raise HTTPException(403, f"Cannot modify {reservation_id}")
-    if reservation.team_id is not None and reservation.team_id not in _user.get(config.oauth2.teams_property, []) and \
-            'admin' not in _user['roles']:
+    if reservation.team_id is not None and reservation.team_id not in _user.teams and \
+            not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, f"User is not in team {reservation.team_id}")
     if reservation.user_id is None:
-        reservation.user_id = _user['sub']
-    elif reservation.user_id != _user['sub'] and reservation.user_id != db_reservation.user_id and \
-            'admin' not in _user['roles']:
+        reservation.user_id = _user.id
+    elif reservation.user_id != _user.id and reservation.user_id != db_reservation.user_id and \
+            not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, f"Cannot set user {reservation.user_id}")
     if reservation.start <= date.today() and reservation.start != db_reservation.start and \
-            'admin' not in _user['roles']:
+            not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, "Cannot change start of started reservation")
     if reservation.end <= date.today() and reservation.end != db_reservation.end and \
-            'admin' not in _user['roles']:
+            not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, "Cannot change end of past reservation")
     set_item_ids = set(reservation.items)
     reserved_items: Dict[UUID, DbItemReservation] = {
@@ -351,16 +345,14 @@ async def update_reservation(
 )
 async def delete_reservation(
         reservation_id: UUID,
-        _user: UserInfo = Depends(Authentication(require_userinfo=True)),
+        _user: CurrentUser = Depends(get_current_user),
 ) -> None:
     reservation = await collections.reservation_collection.find_one({'_id': reservation_id})
     if reservation is None:
         raise HTTPException(404, f"Reservation {reservation_id} not found")
-    if reservation.state != ReservationState.RESERVED and 'admin' not in _user['roles']:
+    if reservation.state != ReservationState.RESERVED and not _user.has(Permission.RESERVATION_EDIT_ANY):
         raise HTTPException(400, f"Cannot delete taken reservation {reservation_id}")
-    if reservation.user_id != _user['sub'] and (
-            reservation.team_id not in _user.get(config.oauth2.teams_property, []) or
-            reservation.team_id is None) and 'admin' not in _user['roles']:
+    if not can_edit_reservation(_user, reservation):
         raise HTTPException(403, f"Cannot delete {reservation_id}")
     if not await collections.reservation_collection.delete_one({'_id': reservation_id}):
         raise HTTPException(404, f"Reservation {reservation_id} not found")
@@ -371,7 +363,7 @@ async def reservation_action_impl(
         reservation: DbReservation,
         background_tasks: BackgroundTasks,
         reservation_action: ReservationActionInWrite,
-        user: UserInfo,
+        user: CurrentUser,
 ):
     if len(reservation_action.items) == 0:
         return
@@ -502,15 +494,29 @@ async def reservation_action(
         reservation_id: UUID,
         background_tasks: BackgroundTasks,
         action: ReservationActionInWrite = Body(...),
-        user: UserInfo = Depends(Authentication(require_userinfo=True)),
+        user: CurrentUser = Depends(get_current_user),
 ) -> None:
     reservation = await collections.reservation_collection.find_one({'_id': reservation_id})
     if reservation is None:
         raise HTTPException(404, f"Reservation {reservation_id} not found")
-    if reservation.user_id != user['sub'] and (
-            reservation.team_id not in user.get(config.oauth2.teams_property, []) or
-            reservation.team_id is None
-    ) and 'admin' not in user['roles']:
-        raise HTTPException(403, f"Cannot modify {reservation_id}")
+    if not can_edit_reservation(user, reservation):
+        # An empty action list needs plain edit rights
+        # Callers without handout or return permission learn nothing about the items
+        if len(action.items) == 0 or not (
+                user.has(Permission.RESERVATION_HANDOUT) or user.has(Permission.RESERVATION_RETURN)
+        ):
+            raise HTTPException(403, f"Cannot modify {reservation_id}")
+        item_states: Dict[UUID, ReservationState] = {
+            ir.item_id: ir.state
+            async for ir in collections.item_reservation_collection.find({'reservation_id': reservation.id})
+        }
+        if any(item.item_id not in item_states for item in action.items):
+            raise HTTPException(400, "Items must be in reservation")
+        # Every item action must be allowed in the item's current state
+        if not all(
+                can_do_reservation_action(user, reservation, item.action.value, item_states[item.item_id])
+                for item in action.items
+        ):
+            raise HTTPException(403, f"Cannot modify {reservation_id}")
 
     await reservation_action_impl(reservation, background_tasks, action, user)

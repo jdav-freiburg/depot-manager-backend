@@ -1,12 +1,11 @@
 from typing import List
 from uuid import UUID, uuid4
 
-from authlib.oidc.core import UserInfo
 from fastapi import APIRouter, Depends, Body, HTTPException, Response
 
 from depot_server.api.models import ReportElement, ReportElementInWrite
 from depot_server.db import DbReportElement, collections
-from depot_server.helper.auth import Authentication
+from depot_server.auth import Permission, get_current_user, require
 
 router = APIRouter()
 
@@ -15,9 +14,9 @@ router = APIRouter()
     '/report-elements',
     tags=['Report Element'],
     response_model=List[ReportElement],
+    dependencies=[Depends(get_current_user)],
 )
 async def get_report_elements(
-        _user: UserInfo = Depends(Authentication()),
 ) -> List[ReportElement]:
     return [
         ReportElement.model_validate(report_element, from_attributes=True)
@@ -29,10 +28,10 @@ async def get_report_elements(
     '/report-elements/{report_element_id}',
     tags=['Report Element'],
     response_model=ReportElement,
+    dependencies=[Depends(get_current_user)],
 )
 async def get_report_element(
         report_element_id: UUID,
-        _user: UserInfo = Depends(Authentication()),
 ) -> ReportElement:
     report_element_data = await collections.report_element_collection.find_one({'_id': report_element_id})
     if report_element_data is None:
@@ -45,10 +44,10 @@ async def get_report_element(
     tags=['Report Element'],
     response_model=ReportElement,
     status_code=201,
+    dependencies=[Depends(require(Permission.REPORT_EDIT))],
 )
 async def create_report_element(
         report_element: ReportElementInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_admin=True)),
 ) -> ReportElement:
     db_report_element = DbReportElement(
         id=uuid4(),
@@ -62,11 +61,11 @@ async def create_report_element(
     '/report-elements/{report_element_id}',
     tags=['Report Element'],
     response_model=ReportElement,
+    dependencies=[Depends(require(Permission.REPORT_EDIT))],
 )
 async def update_report_element(
         report_element_id: UUID,
         report_element: ReportElementInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_admin=True)),
 ) -> ReportElement:
     db_report_element = DbReportElement(
         id=report_element_id,
@@ -82,10 +81,10 @@ async def update_report_element(
     tags=['Report Element'],
     status_code=204,
     response_class=Response,
+    dependencies=[Depends(require(Permission.REPORT_EDIT))],
 )
 async def delete_report_element(
         report_element_id: UUID,
-        _user: UserInfo = Depends(Authentication(require_admin=True)),
 ) -> None:
     if not await collections.report_element_collection.delete_one({'_id': report_element_id}):
         raise HTTPException(404, f"No report_element for id {report_element_id}")
