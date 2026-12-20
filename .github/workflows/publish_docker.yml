@@ -58,5 +58,30 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          target: prod
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      # Dev image (simulated auth, devtools). Only ever tagged <branch>-devauth,
+      # never `latest` and never release/semver tags.
+      - name: Extract metadata (tags, labels) for dev Docker image
+        if: github.ref_type == 'branch'
+        id: meta-dev
+        uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
+          tags: |
+            type=ref,event=branch,suffix=-devauth
+
+      - name: Build and push dev Docker image
+        if: github.ref_type == 'branch'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          target: dev
+          tags: ${{ steps.meta-dev.outputs.tags }}
+          labels: ${{ steps.meta-dev.outputs.labels }}
