@@ -14,9 +14,11 @@ from depot_server.api.reservations import router as reservations_router
 from depot_server.api.users import router as users_router
 from depot_server.api.version import router as version_router
 from depot_server.api2.announcement import router as announcement_router
+from depot_server.api2.me import router as me_router
 from depot_server.api2.item_group import router as item_group_router
 from depot_server.api2.storage_location import router as storage_location_router
 from depot_server.api2.tag import router as tags_router
+from depot_server.auth.directory import is_user_directory_overridden
 from depot_server.config import config
 from depot_server.mail.return_reservation_mail import startup as mail_cron_startup, shutdown as mail_cron_shutdown
 from depot_server.version import version
@@ -42,16 +44,25 @@ router.include_router(tags_router, prefix=v2_prefix)
 router.include_router(announcement_router, prefix=v2_prefix)
 router.include_router(storage_location_router, prefix=v2_prefix)
 router.include_router(item_group_router, prefix=v2_prefix)
+router.include_router(me_router, prefix=v2_prefix)
+
+def check_startup_config(cfg) -> None:
+    if cfg.debug:
+        logger.warning("Server is running in debug mode, don't use this in production!")
+    if cfg.directory.type == 'memory' and not is_user_directory_overridden():
+        raise RuntimeError(
+            "directory.type 'memory' is only for the devtools entry point; "
+            "set directory.type: authentik with directory.authentik settings"
+        )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"Starting depot server backend, version {version}")
+    check_startup_config(config)
     # startup stuff before the application starts
     reg_tortoise = await  RegisterTortoise(app, config=config.db.to_tortoise_config(), add_exception_handlers=True)
     await reg_tortoise.init_orm()
-    if config.debug:
-        logger.warning("Server is running in debug mode, don't use this in production!")
-
     # await db_startup()
     await mail_cron_startup()
 

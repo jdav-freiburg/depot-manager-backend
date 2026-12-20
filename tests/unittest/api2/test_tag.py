@@ -43,10 +43,11 @@ def test_invalid_colors_raise_validation_error(bad_color):
 
 # API endpoint tests with mocked repository
 @pytest.fixture
-def client():
+def client(as_user):
     """Create a FastAPI test client with the tag router"""
     app = FastAPI()
     app.include_router(router)
+    as_user(app, "admin")
     return TestClient(app)
 
 

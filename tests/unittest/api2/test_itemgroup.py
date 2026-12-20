@@ -10,10 +10,11 @@ from depot_server.api2.models.item_group import ItemGroup
 
 
 @pytest.fixture
-def client():
+def client(as_user):
     """Create a FastAPI test client with the item_group router"""
     app = FastAPI()
     app.include_router(router)
+    as_user(app, "admin")
     return TestClient(app)
 
 

@@ -11,9 +11,10 @@ from depot_server.api2.storage_location import router
 
 
 @pytest.fixture
-def client():
+def client(as_user):
     app = FastAPI()
     app.include_router(router)
+    as_user(app, "admin")
     return TestClient(app)
 
 
