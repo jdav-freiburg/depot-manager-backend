@@ -36,3 +36,13 @@ def test_roles_granting():
 def test_no_include_cycles():
     for role in ROLES:
         assert isinstance(resolve_permissions([role]), frozenset)
+
+
+def test_manager_has_asset_permissions():
+    perms = resolve_permissions(["manager"])
+    assert Permission.ASSET_EDIT in perms and Permission.ASSET_READ_INTERNAL in perms
+
+
+def test_handout_has_no_asset_permissions():
+    perms = resolve_permissions(["handout"])
+    assert Permission.ASSET_EDIT not in perms and Permission.ASSET_READ_INTERNAL not in perms

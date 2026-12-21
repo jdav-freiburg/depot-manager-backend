@@ -21,6 +21,8 @@ class Permission(StrEnum):
     RESERVATION_RETURN = "reservation:return"
     USER_LIST = "user:list"
     NOTIFY_ITEM_PROBLEM = "notify:item_problem"
+    ASSET_EDIT = "asset:edit"
+    ASSET_READ_INTERNAL = "asset:read_internal"
 
 
 class RoleDef(NamedTuple):
@@ -50,6 +52,8 @@ ROLES: dict[str, RoleDef] = {
                 Permission.TAG_EDIT,
                 Permission.ANNOUNCEMENT_EDIT,
                 Permission.NOTIFY_ITEM_PROBLEM,
+                Permission.ASSET_EDIT,
+                Permission.ASSET_READ_INTERNAL,
             }
         ),
     ),
