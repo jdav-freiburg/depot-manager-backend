@@ -89,6 +89,27 @@ class CosmeticsConfig(BaseModel):
                                    description="Default color for tags in hex format, e.g. #FF0000",
                                    max_length=7)
 
+class AssetTypeConfig(BaseModel):
+    name: str
+    description: str
+    default_visibility: Literal["member", "internal"]  # values of db2 Visibility; not imported (circular)
+
+
+class MimeTypeConfig(BaseModel):
+    mime: str
+    description: str
+    preview: bool = False
+
+
+class AssetsConfig(BaseModel):
+    storage_path: str
+    max_upload_mb: int = 50
+    unreferenced_grace_hours: int = 24
+    bin_retention_days: int = 30
+    types: List[AssetTypeConfig] = Field(default_factory=list)
+    mime_types: List[MimeTypeConfig] = Field(default_factory=list)
+
+
 class Config(BaseModel):
     debug: bool = Field(default=False,
                         description="Debug mode: logs a startup warning; never enable in production")
@@ -98,6 +119,7 @@ class Config(BaseModel):
     directory: DirectoryConfig = Field(...)
     db: DbConfig = Field(...)
     cosmetics: CosmeticsConfig = Field(...)
+    assets: AssetsConfig = Field(...)
     frontend_base_url: str = Field(...)
     allow_origins: List[str] = Field(...)
     log_level: Loglevel = Field(default="INFO")

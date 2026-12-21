@@ -8,3 +8,4 @@ class AllowedMimeType(Model):
 
     mime = fields.data.CharField(null=False, primary_key=True, max_length=50)
     description = fields.data.TextField()
+    preview = fields.data.BooleanField(default=False, db_default=False)

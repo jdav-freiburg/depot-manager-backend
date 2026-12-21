@@ -47,3 +47,40 @@ db:
 
 cosmetics:
   tag_default_color: "#000000"
+
+assets:
+  storage_path: ./assets
+  max_upload_mb: 50
+  unreferenced_grace_hours: 24
+  bin_retention_days: 30
+  types:
+    - name: item_image
+      description: Images showing the item on the website
+      default_visibility: member
+    - name: gal
+      description: Gebrauchsanleitung
+      default_visibility: member
+    - name: datasheet
+      description: Datasheet for a specific item, usually lists item specific properties
+      default_visibility: member
+    - name: inspection_instruction
+      description: Instructions on how to check the item's safety and functionality properly
+      default_visibility: internal
+    - name: map
+      description: Asset helping the user finding an item
+      default_visibility: member
+    - name: service_certificate
+      description: Certificate from external service contractor certifying safety of the device
+      default_visibility: internal
+  mime_types:
+    - mime: image/jpeg
+      description: JPEG image
+      preview: true
+    - mime: image/png
+      description: PNG image
+      preview: true
+    - mime: image/webp
+      description: WebP image
+      preview: true
+    - mime: application/pdf
+      description: PDF document
