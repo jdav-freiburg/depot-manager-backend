@@ -2,7 +2,6 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from tortoise import Tortoise
 
 from depot_server.db2.models import Item
 from depot_server.db2.models.changelog import Changelog
@@ -17,19 +16,7 @@ from depot_server.db2.repository.report.repo_report_profile import ReportProfile
 
 
 @pytest_asyncio.fixture(scope="function")
-async def init_db():
-    """Initialize test database"""
-    await Tortoise.init(
-        db_url="sqlite://:memory:",
-        modules={"depot": ["depot_server.db2.models"]},
-    )
-    await Tortoise.generate_schemas()
-    yield
-    await Tortoise.close_connections()
-
-
-@pytest_asyncio.fixture(scope="function")
-async def test_data(init_db):
+async def test_data(tortoise_db):
     """Create test data for item creation"""
     group = await ItemGroupRepo.create(
         name="Test Group",

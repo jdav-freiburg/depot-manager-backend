@@ -36,7 +36,13 @@ dev = [
     "types-pytz>=2025,<2026",
     "types-requests>=2,<3",
     "pytest-asyncio>=1,<2",
+    "asyncpg>=0.31,<0.32",
+    "httpx>=0.28,<0.29",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unittest"]
+asyncio_default_fixture_loop_scope = "function"
 
 [build-system]
 requires = ["hatchling"]
@@ -46,7 +52,7 @@ build-backend = "hatchling.build"
 tortoise_orm = "depot_server.config.TORTOISE_ORM"
 
 [tool.tortoise.apps.models]
-models = ["depot_server.models"]
+models = ["depot_server.db2.models"]
 default_connection = "default"
 migrations = "depot_server.db2.migrations"
 

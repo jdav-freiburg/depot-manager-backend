@@ -18,8 +18,7 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_get_announcements_calls_repo(client):
+def test_get_announcements_calls_repo(client):
     """Test GET /announcement calls NewsRepo.get_all_announcements"""
     announcement_id = uuid4()
     author = "author"
@@ -50,8 +49,7 @@ async def test_get_announcements_calls_repo(client):
             assert len(data) == 1
 
 
-@pytest.mark.asyncio
-async def test_get_announcement_by_id_calls_repo(client):
+def test_get_announcement_by_id_calls_repo(client):
     """Test GET /announcement/{id} calls NewsRepo.get_announcement_by_id with correct id"""
     announcement_id = uuid4()
     author = "author"
@@ -80,8 +78,7 @@ async def test_get_announcement_by_id_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_get_announcement_not_found(client):
+def test_get_announcement_not_found(client):
     """Test GET /announcement/{id} returns 404 when announcement not found"""
     announcement_id = uuid4()
 
@@ -93,8 +90,7 @@ async def test_get_announcement_not_found(client):
         assert response.json()["detail"] == "Announcement not found"
 
 
-@pytest.mark.asyncio
-async def test_create_announcement_calls_repo(client):
+def test_create_announcement_calls_repo(client):
     """Test POST /announcement calls NewsRepo.create_announcement with correct parameters"""
     announcement_id = uuid4()
     author = "<user who made the request>"
@@ -137,8 +133,7 @@ async def test_create_announcement_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_update_announcement_calls_repo(client):
+def test_update_announcement_calls_repo(client):
     """Test PUT /announcement/{id} calls NewsRepo.update_announcement with correct parameters"""
     announcement_id = uuid4()
     author = "<user who made the request>"
@@ -182,8 +177,7 @@ async def test_update_announcement_calls_repo(client):
             assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_delete_announcement_calls_repo(client):
+def test_delete_announcement_calls_repo(client):
     """Test DELETE /announcement/{id} calls NewsRepo.delete_announcement with correct id"""
     announcement_id = uuid4()
 
@@ -196,8 +190,7 @@ async def test_delete_announcement_calls_repo(client):
         assert response.status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_announcement_from_orm_mocked(client):
+def test_announcement_from_orm_mocked(client):
     """Test that announcement_from_orm is called for response transformation"""
     announcement_id = uuid4()
     author = "author"

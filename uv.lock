@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -356,6 +356,8 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "asyncpg" },
+    { name = "httpx" },
     { name = "mongomock" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -385,6 +387,8 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "asyncpg", specifier = ">=0.31,<0.32" },
+    { name = "httpx", specifier = ">=0.28,<0.29" },
     { name = "mongomock", specifier = ">=4,<5" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pytest-asyncio", specifier = ">=1,<2" },

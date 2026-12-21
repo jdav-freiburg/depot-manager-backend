@@ -5,16 +5,6 @@ from pydantic import BaseModel, Field
 
 type Loglevel = Literal['CRITICAL', 'ERROR', 'WARNING', 'INFO', 'DEBUG']
 
-TORTOISE_ORM = {
-    "connections": {"default": "sqlite://devdepot.sqlite"},
-    "apps": {
-        "depot": {
-            "models": ["depot_server.db2.models"],
-            "default_connection": "default",
-            "migrations": "depot_server.db2.migrations",
-        }
-    },
-}
 
 class MongoConfig(BaseModel):
     uri: str = Field(...)
@@ -58,31 +48,23 @@ class DbConfig(BaseModel):
 
     def to_tortoise_config(self) -> dict[str, Any]:
         if self.engine == 'postgresql':
-            return {
-                'connections': {
-                    'default': f'postgres://{self.username}:{self.password}@{self.host}:{self.port}/{self.database}',
-                },
-                'apps': {
-                    'depot': {
-                        'models': ['depot_server.db2.models'],
-                        'default_connection': 'default',
-                    },
-                },
-            }
+            connection = f'postgres://{self.username}:{self.password}@{self.host}:{self.port}/{self.database}'
         elif self.engine == 'sqlite':
-            return {
-                'connections': {
-                    'default': f'sqlite://{self.database}',
-                },
-                'apps': {
-                    'depot': {
-                        'models': ['depot_server.db2.models', ],
-                        'default_connection': 'default',
-                    },
-                },
-            }
+            connection = f'sqlite://{self.database}'
         else:
             raise ValueError(f"Unsupported database engine: {self.engine}")
+        return {
+            'connections': {
+                'default': connection,
+            },
+            'apps': {
+                'depot': {
+                    'models': ['depot_server.db2.models'],
+                    'default_connection': 'default',
+                    'migrations': 'depot_server.db2.migrations',
+                },
+            },
+        }
 
 
 class CosmeticsConfig(BaseModel):

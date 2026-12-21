@@ -2,8 +2,8 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException
 
-from src.depot_server.db2.models.item.tag import Tag as DbTag
-from src.depot_server.db2.repository.item.repo_tag import TagRepo
+from depot_server.db2.models.item.tag import Tag as DbTag
+from depot_server.db2.repository.item.repo_tag import TagRepo
 from .models.tag import Tag, TagPending
 
 router = APIRouter()

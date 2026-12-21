@@ -16,8 +16,15 @@ on:
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
+  tests:
+    name: Tests
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+
   build-and-push-image:
     name: Push Docker image to Docker Hub
+    needs: tests
 
     runs-on: ubuntu-latest
 

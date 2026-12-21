@@ -1,0 +1,78 @@
+name: Tests
+
+# Pushes to main/develop run these through publish_docker.yml (workflow_call).
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: depot-backend:integration
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run unit tests
+        run: make test
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: ${{ env.IMAGE }}
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # --no-build below skips building, and the fake IdP has no prebuilt image
+      - name: Build fake IdP image
+        run: docker compose -f tests/integration/docker-compose.yaml -p depot-it build fake-idp
+
+      - name: Start integration stack with the built image
+        run: make integration_up IT_UP_FLAGS=--no-build
+
+      - name: Run integration tests
+        run: uv run --locked pytest tests/integration/test
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f tests/integration/docker-compose.yaml -p depot-it logs
+
+      - name: Stop integration stack
+        if: always()
+        run: make integration_down

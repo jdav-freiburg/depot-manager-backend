@@ -1,24 +1,14 @@
 from uuid import uuid4
 
 import pytest
-import pytest_asyncio
-from tortoise import Tortoise
 
 from depot_server.db2.models import Tag as TagModel
 from depot_server.db2.repository.base import ItemNotFound
 from depot_server.db2.repository.item.repo_tag import TagRepo
 
 
-@pytest_asyncio.fixture(scope="function")
-async def init_db():
-    await Tortoise.init(db_url="sqlite://:memory:", modules={"depot": ["depot_server.db2.models"]})
-    await Tortoise.generate_schemas()
-    yield
-    await Tortoise.close_connections()
-
-
 @pytest.mark.asyncio
-async def test_tag_crud_operations(init_db):
+async def test_tag_crud_operations(tortoise_db):
     repo = TagRepo()
 
     # Create without explicit id - should auto-generate
@@ -55,7 +45,7 @@ async def test_tag_crud_operations(init_db):
 
 
 @pytest.mark.asyncio
-async def test_uuid_auto_generated_on_create(init_db):
+async def test_uuid_auto_generated_on_create(tortoise_db):
     repo = TagRepo()
 
     # Create tag without providing id
@@ -70,7 +60,7 @@ async def test_uuid_auto_generated_on_create(init_db):
 
 
 @pytest.mark.asyncio
-async def test_uuid_cannot_change_on_update(init_db):
+async def test_uuid_cannot_change_on_update(tortoise_db):
     repo = TagRepo()
 
     # Create tag
@@ -84,7 +74,7 @@ async def test_uuid_cannot_change_on_update(init_db):
 
 
 @pytest.mark.asyncio
-async def test_delete_nonexistent_raises(init_db):
+async def test_delete_nonexistent_raises(tortoise_db):
     # delete non existing should raise ItemNotFound
     with pytest.raises(ItemNotFound):
         await TagRepo.delete_by_id(uuid4())

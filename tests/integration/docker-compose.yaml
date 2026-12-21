@@ -1,0 +1,108 @@
+# Stack for the integration tests. Started via `make integration_up` (project name `depot-it`).
+# Tests run on the host and talk to the services through the published ports below
+# (see tests/integration/settings.py for the matching defaults).
+#
+# Legacy MongoDB is intentionally not part of this stack.
+
+x-backend-env: &backend-env
+  # Packaged src/depot_server/config.yaml plus overrides (API_CONFIG_<KEY>, values parsed as YAML).
+  # Real auth: tokens come from the fake IdP, there is no auth bypass.
+  API_CONFIG_DB: "{engine: postgresql, host: postgres, port: 5432, username: depot, password: depot, database: depot}"
+  API_CONFIG_MAIL: '{host: mailpit, port: 1025, sender: depot@integration.test, ssl: false, starttls: false, keyfile: null, certfile: null, user: "", password: ""}'
+  API_CONFIG_OAUTH2_SERVER_METADATA_URL: http://fake-idp:8080/.well-known/openid-configuration
+  API_CONFIG_OAUTH2_CLIENT_ID: depot-it
+  API_CONFIG_FRONTEND_BASE_URL: http://localhost:4201
+  API_CONFIG_DEBUG: "false"
+  API_CONFIG_LOG_LEVEL: DEBUG
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: depot
+      POSTGRES_PASSWORD: depot
+      POSTGRES_DB: depot
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U depot -d depot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # SMTP catcher: the backend sends all mails here, tests read them via the HTTP API.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "58025:8025"   # HTTP API / web UI
+      - "51025:1025"   # SMTP (handy for debugging from the host)
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Fake OIDC IdP: serves discovery + JWKS to the backend, mints tokens for the tests.
+  fake-idp:
+    build: ./fake_idp
+    environment:
+      FAKE_IDP_ISSUER: http://fake-idp:8080
+    ports:
+      - "58080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/.well-known/openid-configuration')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot job: apply database migrations before the backend starts.
+  migrate:
+    build:
+      context: ../..
+    image: depot-backend:integration
+    environment: *backend-env
+    command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake-idp:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ../..
+    image: depot-backend:integration
+    environment: *backend-env
+    ports:
+      - "58000:80"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+      fake-idp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/v1/depot/version')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Future extension point: background workers (e.g. celery) and their broker go here.
+  # Use the same image and environment as the backend so they share config, and point
+  # their SMTP at mailpit so the `mailbox` fixture sees their mails too.
+  #
+  # redis:
+  #   image: redis:7-alpine
+  #
+  # worker:
+  #   image: depot-backend:integration
+  #   environment: *backend-env
+  #   command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
+  #   depends_on:
+  #     migrate:
+  #       condition: service_completed_successfully
+  #     redis:
+  #       condition: service_started
