@@ -10,11 +10,19 @@ RUN uv build
 
 FROM python:3.13-alpine AS base
 
+RUN apk add --no-cache curl
+
 RUN addgroup -S app && adduser -S app -G app && mkdir /app && chown app:app /app \
-    && mkdir -p /data/assets && chown app:app /data/assets
+    && mkdir -p /data/assets /data/db && chown app:app /data/assets /data/db
+
+# COPY creates a root-owned file; chmod keeps it executable and not writable by app.
+COPY docker/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
 
 COPY --from=builder /app/dist/depot_server*.tar.gz /tmp
 RUN pip install /tmp/depot_server*.tar.gz && rm /tmp/depot_server*.tar.gz
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 USER app
 WORKDIR app

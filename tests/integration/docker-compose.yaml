@@ -59,20 +59,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # One-shot job: apply database migrations before the backend starts.
-  migrate:
-    build:
-      context: ../..
-      dockerfile: docker/Dockerfile
-    image: depot-backend:integration
-    environment: *backend-env
-    command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      fake-idp:
-        condition: service_healthy
-
   backend:
     build:
       context: ../..
@@ -85,14 +71,14 @@ services:
     ports:
       - "58000:80"
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
       fake-idp:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/v1/depot/version')"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/depot/version"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -106,10 +92,12 @@ services:
   #
   # worker:
   #   image: depot-backend:integration
-  #   environment: *backend-env
+  #   environment:
+  #     <<: *backend-env
+  #     DEPOT_MIGRATE_ON_START: "false"
   #   command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
   #   depends_on:
-  #     migrate:
-  #       condition: service_completed_successfully
+  #     backend:
+  #       condition: service_healthy
   #     redis:
   #       condition: service_started

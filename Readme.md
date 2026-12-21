@@ -77,6 +77,15 @@ To bump the version, either edit the version in `pyproject.toml` or use
 
 Use a ASGI server and run the `depot_server.api:app` module.
 
+### Docker
+- Docker files live in `docker/`; build context is the repo root.
+- Manual compose use: `docker compose -f docker/docker-compose.yaml up`.
+- The image entrypoint (`docker/docker-entrypoint.sh`) runs `tortoise -c depot_server.config.TORTOISE_ORM migrate` on every start, then the `CMD`.
+- If the migration fails, the container exits with its error code and the server does not start.
+- `DEPOT_MIGRATE_ON_START=false` skips the migration (only the exact value `false`), e.g. for worker containers.
+- Production compose keeps the sqlite v2 database on the `db` volume at `/data/db`; assets are on `/data/assets`.
+- Healthcheck: `curl -fsS http://127.0.0.1/api/v1/depot/version`.
+
 ### Todo
 - [ ] add meta to each model, to keep table name disconnected from model name,
         see [here](https://tortoise.github.io/models.html#the-meta-class)

@@ -10,6 +10,7 @@ services:
       - "3000:80"
     volumes:
       - assets:/data/assets
+      - db:/data/db
     environment:
       # Override any config.yaml variable by typing API_CONFIG_<container>_<container...>_<variable>
       # where the names are automagically converted from camelCase to underscore_notation (ignoring casing).
@@ -21,6 +22,9 @@ services:
       API_CONFIG_FRONTEND_BASE_URL: "https://depot.jdav-freiburg.de"
 
       API_CONFIG_MONGO_URI: "mongodb://mongo/depot"
+
+      # v2 database (sqlite on the `db` volume); the entrypoint migrates it on every start
+      API_CONFIG_DB: "{engine: sqlite, database: /data/db/depot.sqlite}"
 
       API_CONFIG_OAUTH2_SERVER_METADATA_URL: "https://auth.jdav-freiburg.de/.well-known/openid-configuration"
       API_CONFIG_OAUTH2_CLIENT_ID: "depot"
@@ -40,6 +44,12 @@ services:
       #API_CONFIG_MAIL_HOST: "mail"
       API_CONFIG_MAIL_HOST: "dummy" # Not sending mails for now
       API_CONFIG_MAIL_SENDER: "support@jdav-freiburg.de"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/depot/version"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
 
   mongo:
     image: mongo:6
@@ -48,3 +58,4 @@ services:
 
 volumes:
   assets:
+  db:
