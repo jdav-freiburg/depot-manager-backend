@@ -1,8 +1,10 @@
 """Direct Postgres access to verify what the API persisted."""
 import asyncpg
 
-# Tables that must survive between tests.
-KEEP_TABLES = {"tortoise_migrations"}
+# Tables that must survive between tests. The asset catalog is seeded once at backend startup
+# (lifespan) and nothing reseeds it. It has no FKs to other tables, so TRUNCATE ... CASCADE
+# on the remaining tables never reaches it (depot_asset references it, not vice versa).
+KEEP_TABLES = {"tortoise_migrations", "depot_asset_type", "depot_allowed_mimetype"}
 
 
 def _quote(identifier: str) -> str:

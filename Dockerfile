@@ -10,7 +10,8 @@ RUN uv build
 
 FROM python:3.13-alpine AS base
 
-RUN addgroup -S app && adduser -S app -G app && mkdir /app && chown app:app /app
+RUN addgroup -S app && adduser -S app -G app && mkdir /app && chown app:app /app \
+    && mkdir -p /data/assets && chown app:app /data/assets
 
 COPY --from=builder /app/dist/depot_server*.tar.gz /tmp
 RUN pip install /tmp/depot_server*.tar.gz && rm /tmp/depot_server*.tar.gz

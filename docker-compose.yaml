@@ -5,6 +5,8 @@ services:
     restart: unless-stopped
     ports:
       - "3000:80"
+    volumes:
+      - assets:/data/assets
     environment:
       # Override any config.yaml variable by typing API_CONFIG_<container>_<container...>_<variable>
       # where the names are automagically converted from camelCase to underscore_notation (ignoring casing).
@@ -23,6 +25,9 @@ services:
 
       API_CONFIG_DEBUG: "false"
 
+      # Where uploaded assets are stored (backed by the `assets` volume)
+      API_CONFIG_ASSETS_STORAGE_PATH: "/data/assets"
+
       # User directory (names, emails, roles for /users and mails). Required: the backend refuses to start with
       # the in-memory dev directory.
       API_CONFIG_DIRECTORY_TYPE: "authentik"
@@ -38,3 +43,5 @@ services:
     ports:
       - "27017:27017"
 
+volumes:
+  assets:

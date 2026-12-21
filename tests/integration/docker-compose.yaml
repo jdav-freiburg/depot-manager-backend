@@ -15,6 +15,7 @@ x-backend-env: &backend-env
   API_CONFIG_FRONTEND_BASE_URL: http://localhost:4201
   API_CONFIG_DEBUG: "false"
   API_CONFIG_LOG_LEVEL: DEBUG
+  API_CONFIG_ASSETS_STORAGE_PATH: /data/assets
 
 services:
   postgres:
@@ -76,6 +77,9 @@ services:
       context: ../..
     image: depot-backend:integration
     environment: *backend-env
+    # Throwaway asset storage; world-writable because tmpfs is root-owned and the app runs as non-root.
+    tmpfs:
+      - /data/assets:mode=1777
     ports:
       - "58000:80"
     depends_on:
