@@ -1,7 +1,10 @@
+name: jdav-depot-backend
+
 services:
   backend:
     build:
-      context: .
+      context: ..
+      dockerfile: docker/Dockerfile
     restart: unless-stopped
     ports:
       - "3000:80"

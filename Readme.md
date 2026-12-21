@@ -52,7 +52,7 @@ started with docker compose (`tests/integration/docker-compose.yaml`).
 Layout:
 - `tests/integration/test/`: the test cases.
 - Backend config: packaged `src/depot_server/config.yaml` plus `API_CONFIG_*` env overrides in
-  `docker-compose.yaml` (`x-backend-env` anchor).
+  `tests/integration/docker-compose.yaml` (`x-backend-env` anchor).
 - A new required setting needs a compose env entry only if its default is wrong for the stack;
   `tests/unittest/integration_support/test_compose_config.py` guards that the env yields a valid `Config`.
 - Fake IdP (`tests/integration/fake_idp/`): serves `/.well-known/openid-configuration`, `/jwks`,

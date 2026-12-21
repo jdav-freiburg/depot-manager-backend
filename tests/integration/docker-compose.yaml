@@ -63,6 +63,7 @@ services:
   migrate:
     build:
       context: ../..
+      dockerfile: docker/Dockerfile
     image: depot-backend:integration
     environment: *backend-env
     command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
@@ -75,6 +76,7 @@ services:
   backend:
     build:
       context: ../..
+      dockerfile: docker/Dockerfile
     image: depot-backend:integration
     environment: *backend-env
     # Throwaway asset storage; world-writable because tmpfs is root-owned and the app runs as non-root.

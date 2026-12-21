@@ -46,6 +46,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile
           tags: ${{ env.IMAGE }}
           load: true
           cache-from: type=gha

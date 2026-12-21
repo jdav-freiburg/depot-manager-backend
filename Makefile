@@ -4,17 +4,17 @@
 .DEFAULT_GOAL := run
 
 run: ## spawn test mongo db and launch the dev entry point (simulated auth) in hot reload mode
-	docker compose up -d mongo
+	docker compose -f docker/docker-compose.yaml up -d mongo
 	-uv run uvicorn depot_server.devtools.app:app --reload
-	docker compose down
+	docker compose -f docker/docker-compose.yaml down
 
 run_auth: ## spawn test mongo db and launch the production app in hot reload mode; needs API_CONFIG_DIRECTORY_TYPE=authentik plus API_CONFIG_DIRECTORY_AUTHENTIK_BASE_URL and _TOKEN
-	docker compose up -d mongo
+	docker compose -f docker/docker-compose.yaml up -d mongo
 	uv run uvicorn depot_server.api:app --reload
-	docker compose down
+	docker compose -f docker/docker-compose.yaml down
 
 db: ## launch a mongo db in background
-	docker compose up -d mongo
+	docker compose -f docker/docker-compose.yaml up -d mongo
 
 test: ## run the unittests
 	uv run --locked pytest tests/unittest
