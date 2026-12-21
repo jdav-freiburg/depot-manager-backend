@@ -8,7 +8,7 @@ RUN uv sync --locked --no-install-project --no-editable
 RUN uv build
 
 
-FROM python:3.13-alpine
+FROM python:3.13-alpine AS base
 
 RUN addgroup -S app && adduser -S app -G app && mkdir /app && chown app:app /app
 
@@ -19,3 +19,15 @@ USER app
 WORKDIR app
 
 CMD ["uvicorn", "depot_server.api:app", "--host", "0.0.0.0", "--port", "80", "--log-level", "info"]
+
+
+FROM base AS dev
+
+# devtools is excluded from the sdist, so copy it from the build context copy.
+# COPY runs as root regardless of USER; files stay root-owned and world-readable.
+COPY --from=builder /app/src/depot_server/devtools /usr/local/lib/python3.13/site-packages/depot_server/devtools
+
+CMD ["uvicorn", "depot_server.devtools.app:app", "--host", "0.0.0.0", "--port", "80", "--log-level", "info"]
+
+
+FROM base AS prod

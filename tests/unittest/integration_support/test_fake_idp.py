@@ -62,3 +62,122 @@ def test_overrides_and_extra():
     assert claims["iss"] == "http://evil"
     assert claims["email"] == "a@b.c"
     assert claims["exp"] < claims["iat"]
+
+
+# --- unknown key, users API, cross-checks against the real consumers -------------------------
+
+import asyncio
+import base64
+import json
+
+import httpx
+import pytest
+
+from depot_server.auth.directory.authentik import AuthentikDirectory
+from depot_server.auth.verifier import InvalidToken, TokenVerifier
+from depot_server.config.config import AuthentikDirectoryConfig
+from tests.integration.fake_idp import app as idp_module
+
+AUTH = {"Authorization": "Bearer integration-token"}
+
+
+@pytest.fixture(autouse=True)
+def _reset_users():
+    client.delete("/test/users")
+    yield
+    client.delete("/test/users")
+
+
+def test_unknown_key_token_not_in_jwks():
+    token = _mint({"sign_with_unknown_key": True})
+    kids = {k["kid"] for k in client.get("/jwks").json()["keys"]}
+    hdr = json.loads(base64.urlsafe_b64decode(token.split(".")[0] + "=="))
+    assert hdr["kid"] not in kids
+
+
+def test_users_api_requires_token():
+    assert client.get("/api/v3/core/users/").status_code == 401
+    assert client.get("/api/v3/core/users/", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_register_and_list_users_shape():
+    reg = client.post(
+        "/test/users",
+        json={"uuid": "u1", "name": "Ann", "username": "ann", "email": "a@b.c", "locale": "de_de",
+              "roles": ["manager"], "teams": ["t1"]},
+    )
+    assert reg.status_code == 200
+    data = client.get("/api/v3/core/users/", headers=AUTH).json()
+    assert data["pagination"]["next"] == 0
+    [u] = data["results"]
+    assert u["uuid"] == "u1" and u["name"] == "Ann" and u["username"] == "ann" and u["email"] == "a@b.c"
+    assert u["attributes"]["settings"]["locale"] == "de_de"
+    assert sorted(g["name"] for g in u["groups_obj"]) == ["depot-role-manager", "depot-team-t1"]
+
+
+def test_uuid_filter_and_is_active():
+    client.post("/test/users", json={"uuid": "a"})
+    client.post("/test/users", json={"uuid": "b", "is_active": False})
+    def ids(**params):
+        return [u["uuid"] for u in client.get("/api/v3/core/users/", headers=AUTH, params=params).json()["results"]]
+    assert ids() == ["a", "b"]
+    assert ids(uuid="b") == ["b"]
+    assert ids(is_active="true") == ["a"]
+    assert ids(uuid="zzz") == []
+
+
+def test_pagination_next():
+    for i in range(3):
+        client.post("/test/users", json={"uuid": f"u{i}"})
+    p1 = client.get("/api/v3/core/users/", headers=AUTH, params={"page_size": 2}).json()
+    assert p1["pagination"]["next"] == 2 and len(p1["results"]) == 2
+    p2 = client.get("/api/v3/core/users/", headers=AUTH, params={"page_size": 2, "page": 2}).json()
+    assert p2["pagination"]["next"] == 0 and len(p2["results"]) == 1
+
+
+def _asgi_http() -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=idp_module.app), base_url=idp_module.ISSUER)
+
+
+def test_authentik_directory_against_fake_idp():
+    client.post("/test/users", json={"uuid": "00000000-0000-4000-8000-0000000000a1", "name": "Ann", "email": "a@b.c", "locale": "de_de",
+                                     "roles": ["manager"], "teams": ["t1", "t2"]})
+    client.post("/test/users", json={"uuid": "gone", "is_active": False})
+
+    async def run():
+        async with _asgi_http() as http:
+            d = AuthentikDirectory(
+                AuthentikDirectoryConfig(base_url="http://fake-idp:8080", token="integration-token"), http
+            )
+            users = await d.list_users()
+            assert [u.id for u in users] == ["00000000-0000-4000-8000-0000000000a1"]
+            u = users[0]
+            assert (u.name, u.email, u.locale) == ("Ann", "a@b.c", "de_de")
+            assert u.roles == ("manager",) and u.teams == ("t1", "t2")
+            d2 = AuthentikDirectory(
+                AuthentikDirectoryConfig(base_url="http://fake-idp:8080", token="integration-token"), http
+            )
+            assert (await d2.get_user("00000000-0000-4000-8000-0000000000a1")).roles == ("manager",)
+            assert await d2.get_user("nobody") is None
+
+    asyncio.run(run())
+
+
+def test_token_verifier_against_fake_idp():
+    good = _mint({"roles": ["admin"]})
+    unknown = _mint({"sign_with_unknown_key": True})
+    wrong_aud = _mint({"aud": "other"})
+    expired = _mint({"exp_in": -3600})
+
+    async def run():
+        async with _asgi_http() as http:
+            v = TokenVerifier(
+                idp_module.ISSUER + "/.well-known/openid-configuration", "depot-it", http
+            )
+            claims = await v.verify(good)
+            assert claims["roles"] == ["admin"]
+            for bad in (unknown, wrong_aud, expired):
+                with pytest.raises(InvalidToken):
+                    await v.verify(bad)
+
+    asyncio.run(run())

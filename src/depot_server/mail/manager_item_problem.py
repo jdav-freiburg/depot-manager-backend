@@ -1,11 +1,16 @@
+import logging
 import traceback
 from dataclasses import dataclass
 
 from typing import Optional, List
 
+from depot_server.auth import CurrentUser, Permission
+from depot_server.auth.directory import DirectoryUnavailable, get_user_directory
+from depot_server.auth.permissions import roles_granting
 from depot_server.db import DbItem, DbReservation
-from depot_server.helper.auth import get_profiles
 from depot_server.mail.mailer import mailer
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -16,20 +21,22 @@ class ProblemItem:
 
 
 async def send_manager_item_problem(
-        sender: dict, items: List[ProblemItem], comment: Optional[str], reservation: Optional[DbReservation]
+        sender: CurrentUser, items: List[ProblemItem], comment: Optional[str], reservation: Optional[DbReservation]
 ):
-    managers = [
-        profile
-        for profile in await get_profiles()
-        if 'manager' in profile.get('roles', ()) and profile.get('email')
-    ]
+    try:
+        users = await get_user_directory().list_users()
+    except DirectoryUnavailable as exc:
+        logger.warning("User directory unavailable, not sending item problem mail: %s", exc)
+        return
+    granting = roles_granting(Permission.NOTIFY_ITEM_PROBLEM)
+    managers = [u for u in users if set(u.roles) & granting and u.email]
 
     for manager in managers:
         try:
             await mailer.async_send_mail(
-                manager.get('locale', 'en_us'),
+                manager.locale,
                 'manager_item_problem',
-                manager['email'],
+                manager.email,
                 {'sender': sender, 'user': manager, 'items': items, 'reservation': reservation, 'comment': comment},
             )
         except BaseException:

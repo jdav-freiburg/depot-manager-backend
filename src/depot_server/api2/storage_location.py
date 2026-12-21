@@ -1,10 +1,12 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from depot_server.db2.repository.item.repo_storage_location import StorageLocationRepo, \
 	StorageLocation as DbStorageLocation
 from .models.storage_location import StorageLocation, StorageLocationPending
+
+from depot_server.auth import Permission, get_current_user, require
 
 router = APIRouter()
 
@@ -20,13 +22,13 @@ def storage_location_from_orm(entry: DbStorageLocation) -> StorageLocation:
     )
 
 
-@router.get("/storage_location")
+@router.get("/storage_location", dependencies=[Depends(get_current_user)])
 async def get_storage_locations() -> list[StorageLocation]:
     db_locations = await StorageLocationRepo.Db_type.all()
     return [storage_location_from_orm(loc) for loc in db_locations]
 
 
-@router.get("/storage_location/{location_id}")
+@router.get("/storage_location/{location_id}", dependencies=[Depends(get_current_user)])
 async def get_storage_location(location_id: UUID) -> StorageLocation:
     db_loc = await StorageLocationRepo.get_by_id(location_id)
     if not db_loc:
@@ -34,13 +36,13 @@ async def get_storage_location(location_id: UUID) -> StorageLocation:
     return storage_location_from_orm(db_loc)
 
 
-@router.post("/storage_location")
+@router.post("/storage_location", dependencies=[Depends(require(Permission.STORAGE_LOCATION_EDIT))])
 async def create_storage_location(loc: StorageLocationPending) -> StorageLocation:
     db_loc = await StorageLocationRepo.create(**loc.model_dump())
     return storage_location_from_orm(db_loc)
 
 
-@router.put("/storage_location/{location_id}")
+@router.put("/storage_location/{location_id}", dependencies=[Depends(require(Permission.STORAGE_LOCATION_EDIT))])
 async def update_storage_location(location_id: UUID, payload: StorageLocationPending) -> StorageLocation:
     # fetch
     db_loc = await StorageLocationRepo.get_by_id(location_id)
@@ -59,6 +61,6 @@ async def update_storage_location(location_id: UUID, payload: StorageLocationPen
     return storage_location_from_orm(db_loc)
 
 
-@router.delete("/storage_location/{location_id}")
+@router.delete("/storage_location/{location_id}", dependencies=[Depends(require(Permission.STORAGE_LOCATION_EDIT))])
 async def delete_storage_location(location_id: UUID) -> None:
     await StorageLocationRepo.delete_by_id(location_id)

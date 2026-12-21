@@ -3,13 +3,13 @@
 .PHONY: run run_auth db test integration integration_up integration_down help
 .DEFAULT_GOAL := run
 
-run: ## spawn test mongo db and launch application in hot reload mode with authentication bypassed
+run: ## spawn test mongo db and launch the dev entry point (simulated auth) in hot reload mode
 	docker compose up -d mongo
-	-NO_AUTH=1 uv run uvicorn depot_server.api:app --reload
+	-uv run uvicorn depot_server.devtools.app:app --reload
 	docker compose down
 
-run_auth: ## spawn test mongo db and launch application in hot reload mode with auth as defined in settings
-	docker compose run -d mongo
+run_auth: ## spawn test mongo db and launch the production app in hot reload mode; needs API_CONFIG_DIRECTORY_TYPE=authentik plus API_CONFIG_DIRECTORY_AUTHENTIK_BASE_URL and _TOKEN
+	docker compose up -d mongo
 	uv run uvicorn depot_server.api:app --reload
 	docker compose down
 

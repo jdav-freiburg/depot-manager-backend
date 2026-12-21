@@ -4,13 +4,12 @@ from typing import List, cast, Tuple
 
 import gridfs
 from PIL import Image
-from authlib.oidc.core import UserInfo
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Response
 from starlette.responses import StreamingResponse
 
 from depot_server.api.models import Picture
 from depot_server.db import collections
-from depot_server.helper.auth import Authentication
+from depot_server.auth import Permission, require
 
 router = APIRouter()
 
@@ -19,9 +18,9 @@ router = APIRouter()
     '/pictures',
     tags=['Pictures'],
     response_model=List[Picture],
+    dependencies=[Depends(require(Permission.PICTURE_EDIT))],
 )
 async def get_pictures(
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
 ) -> List[Picture]:
     return [
         Picture(
@@ -113,10 +112,10 @@ async def get_picture(
     tags=['Picture'],
     response_model=str,
     status_code=201,
+    dependencies=[Depends(require(Permission.PICTURE_EDIT))],
 )
 async def create_picture(
         file: UploadFile = File(..., media_type='application/octet-stream'),
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
 ) -> str:
     hash_ = hashlib.sha512()
     while True:
@@ -155,10 +154,10 @@ async def create_picture(
     '/pictures/{pictureId}',
     tags=['Picture'],
     status_code=204,
+    dependencies=[Depends(require(Permission.PICTURE_EDIT))],
 )
 async def delete_picture(
         pictureId: str,
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
 ):
     """Delete picture and its thumbnail. Returns 204 on success, 404 if not found."""
     picture_id = pictureId

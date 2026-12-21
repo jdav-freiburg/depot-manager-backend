@@ -5,9 +5,8 @@ return_reservation_reminder_cron_time: 10:00:00
 reservation_code_length: 6
 reservation_code_chars: "123456789"
 reservation_automatic_return: True
-debug: true
+debug: false
 log_level: "INFO"
-device_api_key: 'abcdefg'
 
 mongo:
   uri: mongodb://127.0.0.1:27017/depot
@@ -16,15 +15,19 @@ oauth2:
   server_metadata_url: 'http://127.0.0.1:8000/.well-known/openid-configuration'
   client_id: 'depot'
   client_secret: 'i0CQLpy95zp4yj1UgdzJCTvFkXLK0ZwI'
-  request_token_url: ""
-  request_token_params: ""
-  access_token_url: ""
-  access_token_params: ""
-  refresh_token_url: ""
-  refresh_token_params: ""
-  authorize_url: ""
-  authorize_params: ""
-  api_base_url: ""
+  audience: null
+  roles_claim: roles
+  teams_claim: teams
+
+directory:
+  # memory: only usable via the devtools entry point; the app refuses to start with it otherwise. Production sets type: authentik
+  type: memory
+  authentik:
+    base_url: ''
+    token: ''
+    role_group_prefix: depot-role-
+    team_group_prefix: depot-team-
+    cache_seconds: 60
 
 mail:
   host: localhost

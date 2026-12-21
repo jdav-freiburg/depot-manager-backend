@@ -21,6 +21,14 @@ services:
       API_CONFIG_OAUTH2_CLIENT_ID: "depot"
       API_CONFIG_OAUTH2_CLIENT_SECRET: "8jlwHTq3gwrrJvxd4oEEAI010rflgMP1"
 
+      API_CONFIG_DEBUG: "false"
+
+      # User directory (names, emails, roles for /users and mails). Required: the backend refuses to start with
+      # the in-memory dev directory.
+      API_CONFIG_DIRECTORY_TYPE: "authentik"
+      API_CONFIG_DIRECTORY_AUTHENTIK_BASE_URL: "https://auth.jdav-freiburg.de"
+      API_CONFIG_DIRECTORY_AUTHENTIK_TOKEN: "SET-ME-authentik-service-account-token"
+
       #API_CONFIG_MAIL_HOST: "mail"
       API_CONFIG_MAIL_HOST: "dummy" # Not sending mails for now
       API_CONFIG_MAIL_SENDER: "support@jdav-freiburg.de"

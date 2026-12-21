@@ -1,0 +1,38 @@
+from depot_server.auth.permissions import (
+    ROLES,
+    Permission,
+    resolve_permissions,
+    roles_granting,
+)
+
+
+def test_handout_permissions():
+    assert resolve_permissions(["handout"]) == {
+        Permission.RESERVATION_READ_ALL,
+        Permission.RESERVATION_HANDOUT,
+        Permission.RESERVATION_RETURN,
+    }
+
+
+def test_manager_includes_handout():
+    perms = resolve_permissions(["manager"])
+    assert Permission.RESERVATION_HANDOUT in perms
+    assert Permission.ITEM_DELETE not in perms
+
+
+def test_admin_has_all():
+    assert resolve_permissions(["admin"]) == frozenset(Permission)
+
+
+def test_unknown_and_empty_roles():
+    assert resolve_permissions(["nope"]) == frozenset()
+    assert resolve_permissions([]) == frozenset()
+
+
+def test_roles_granting():
+    assert roles_granting(Permission.NOTIFY_ITEM_PROBLEM) == {"manager", "admin"}
+
+
+def test_no_include_cycles():
+    for role in ROLES:
+        assert isinstance(resolve_permissions([role]), frozenset)

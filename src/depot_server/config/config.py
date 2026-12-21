@@ -1,7 +1,7 @@
 from datetime import time
 from typing import Optional, List, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 type Loglevel = Literal['CRITICAL', 'ERROR', 'WARNING', 'INFO', 'DEBUG']
 
@@ -22,20 +22,37 @@ class MailConfig(BaseModel):
     password: Optional[str] = None
 
 class OAuth2ClientConfig(BaseModel):
-    client_id: str
+    server_metadata_url: str
+    client_id: str = Field(..., min_length=1)
     client_secret: Optional[str] = None
-    request_token_url: Optional[str] = None
-    request_token_params: Optional[str] = None
-    access_token_url: Optional[str] = None
-    access_token_params: Optional[str] = None
-    refresh_token_url: Optional[str] = None
-    refresh_token_params: Optional[str] = None
-    authorize_url: Optional[str] = None
-    authorize_params: Optional[str] = None
-    api_base_url: Optional[str] = None
-    server_metadata_url: Optional[str] = None
+    audience: Optional[str] = None
+    roles_claim: str = 'roles'
+    teams_claim: str = 'teams'
 
-    teams_property: str = 'teams'
+    @property
+    def effective_audience(self) -> str:
+        return self.audience or self.client_id
+
+
+class AuthentikDirectoryConfig(BaseModel):
+    base_url: str = ""
+    token: str = ""
+    role_group_prefix: str = 'depot-role-'
+    team_group_prefix: str = 'depot-team-'
+    cache_seconds: int = 60
+
+
+class DirectoryConfig(BaseModel):
+    type: Literal['authentik', 'memory'] = 'authentik'
+    authentik: Optional[AuthentikDirectoryConfig] = None
+
+    @model_validator(mode='after')
+    def _authentik_requires_settings(self):
+        if self.type == 'authentik' and self.authentik is None:
+            raise ValueError("directory.type 'authentik' requires directory.authentik settings")
+        if self.type == "authentik" and (not self.authentik.base_url or not self.authentik.token):
+            raise ValueError("directory.authentik.base_url and directory.authentik.token must not be empty")
+        return self
 
 
 class DbConfig(BaseModel):
@@ -74,10 +91,11 @@ class CosmeticsConfig(BaseModel):
 
 class Config(BaseModel):
     debug: bool = Field(default=False,
-                        description="Enable debug mode. Enables adhoc creation of db models instead of using migrations")
+                        description="Debug mode: logs a startup warning; never enable in production")
     mongo: MongoConfig = Field(...)
     mail: MailConfig = Field(...)
     oauth2: OAuth2ClientConfig = Field(...)
+    directory: DirectoryConfig = Field(...)
     db: DbConfig = Field(...)
     cosmetics: CosmeticsConfig = Field(...)
     frontend_base_url: str = Field(...)
@@ -89,5 +107,3 @@ class Config(BaseModel):
     reservation_code_length: int = Field(...)
     reservation_code_chars: str = Field(...)
     reservation_automatic_return: bool = Field(...)
-
-    device_api_key: Optional[str] = Field(...)

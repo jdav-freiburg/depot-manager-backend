@@ -12,16 +12,22 @@ See [depot-manager-frontend](https://github.com/jdav-freiburg/depot-manager-fron
 1. Install [UV](https://docs.astral.sh/uv/getting-started/installation/).
 2. Install all dependencies + development dependencies: `uv sync --locked`
 
-3. Run `uv run uvicorn depot_server.api:app` for a dev server.
+3. Run `uv run uvicorn depot_server.devtools.app:app --reload` (or `make run`) for a dev server.
 
-> [!INFO]  
-> Run with `NO_AUTH=1` environment variable to turn off the authentication logic
-
-If you're using VSCode, run the `API no auth` target for local development and 
-disabled authentication logic.
+- Dev entry point simulates the logged-in user: admin by default
+- `X-Dev-Roles: handout,...` request header switches roles per request
+- `DEPOT_DEV_ROLES` / `DEPOT_DEV_TEAMS` (comma-separated) env vars set the defaults
+- `uvicorn depot_server.api:app` runs with real auth; `depot_server.devtools` is not in the wheel / image
+- `make run_auth` (same as `uvicorn depot_server.api:app`) fails at startup unless the directory is configured:
+  - `API_CONFIG_DIRECTORY_TYPE=authentik`
+  - `API_CONFIG_DIRECTORY_AUTHENTIK_BASE_URL=<authentik url>`
+  - `API_CONFIG_DIRECTORY_AUTHENTIK_TOKEN=<service account token>`
+  - plus the `API_CONFIG_OAUTH2_*` settings of your IdP
+- Packaged default is `debug: false`; `directory.type: memory` only works via the dev entry point
+- VSCode: `API no auth` target launches the dev entry point
 
 You can also use `make` to run some targets.
-The most simple one is `make run` which starts the backend unauthenticated.
+The most simple one is `make run` which starts the backend with simulated auth.
 Run the unittests with `make test`.
 To see all make targets run `make help`
 

@@ -1,12 +1,34 @@
 from typing import List
 
-from authlib.oidc.core import UserInfo
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from depot_server.api.models import User
-from depot_server.helper.auth import Authentication, get_profiles, get_profile
+from depot_server.auth import CurrentUser, Permission, get_current_user, require
+from depot_server.auth.directory import DirectoryUnavailable, DirectoryUser, get_user_directory
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _to_api(user: DirectoryUser, full: bool = True) -> User:
+    if not full:
+        return User(
+            sub=user.id,
+            name=user.name,
+            email=user.email,
+            phone_number=user.phone_number,
+        )
+    return User(
+        sub=user.id,
+        name=user.name,
+        email=user.email,
+        picture=user.picture,
+        phone_number=user.phone_number,
+        roles=list(user.roles),
+        teams=list(user.teams),
+    )
 
 
 @router.get(
@@ -15,15 +37,14 @@ router = APIRouter()
     response_model=List[User],
 )
 async def get_users(
-        _user: UserInfo = Depends(Authentication()),
+        _user: CurrentUser = Depends(require(Permission.USER_LIST)),
 ) -> List[User]:
-    if 'admin' not in _user['roles']:
-        raise HTTPException(403, "Not admin")
-    return [
-        User.model_validate(profile)
-        for profile in await get_profiles()
-        if profile.get('email') and profile.get('name')
-    ]
+    try:
+        users = await get_user_directory().list_users()
+    except DirectoryUnavailable as exc:
+        logger.warning("User directory unavailable: %s", exc)
+        raise HTTPException(503, "User directory unavailable")
+    return [_to_api(u) for u in users]
 
 
 @router.get(
@@ -33,6 +54,13 @@ async def get_users(
 )
 async def get_user(
         user_id: str,
-        _user: UserInfo = Depends(Authentication()),
+        user_: CurrentUser = Depends(get_current_user),
 ) -> User:
-    return User.model_validate(await get_profile(user_id))
+    try:
+        found = await get_user_directory().get_user(user_id)
+    except DirectoryUnavailable as exc:
+        logger.warning("User directory unavailable: %s", exc)
+        raise HTTPException(503, "User directory unavailable")
+    if found is None:
+        raise HTTPException(404, "User not found")
+    return _to_api(found, full=user_.has(Permission.USER_LIST))

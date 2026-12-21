@@ -8,9 +8,9 @@
             "name": "API no auth",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/depot_server/start.py",
-            "console": "integratedTerminal",
-            "env": {"NO_AUTH": "true"}
+            "module": "uvicorn",
+            "args": ["depot_server.devtools.app:app", "--reload"],
+            "console": "integratedTerminal"
         }
     ]
 }

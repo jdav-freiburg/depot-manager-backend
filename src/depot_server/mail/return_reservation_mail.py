@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import traceback
 from asyncio import Task
 from datetime import datetime, date, time, timedelta
@@ -7,8 +8,10 @@ from typing import Callable, Awaitable, Optional, Dict
 from depot_server.api.models import ReservationState
 from depot_server.config import config
 from depot_server.db import collections
-from depot_server.helper.auth import get_profile
+from depot_server.auth.directory import DirectoryUnavailable, DirectoryUser, get_user_directory
 from depot_server.mail.mailer import mailer
+
+logger = logging.getLogger(__name__)
 
 
 async def dayly_cron(time_of_day: time, task: Callable[[], Awaitable]):
@@ -28,7 +31,7 @@ async def dayly_cron(time_of_day: time, task: Callable[[], Awaitable]):
 
 async def task_send_reminder_mail():
     print("TASK: Send reminder mails")
-    user_cache: Dict[str, dict] = {}
+    user_cache: Dict[str, DirectoryUser] = {}
     send_mails = []
     if config.reservation_automatic_return:
         async for reservation in collections.reservation_collection.find({
@@ -70,17 +73,24 @@ async def task_send_reminder_mail():
         user = user_cache.get(reservation.user_id)
         if user is None:
             try:
-                user = await get_profile(reservation.user_id)
-            except BaseException:
-                traceback.print_exc()
-        if user is None:
-            continue
-        email = user.get('email')
-        if email is None:
+                user = await get_user_directory().get_user(reservation.user_id)
+            except DirectoryUnavailable as exc:
+                logger.warning(
+                    "User directory unavailable, skipping reminder for user %s: %s", reservation.user_id, exc
+                )
+                continue
+            except Exception:
+                logger.exception("Failed to look up user %s for reminder, skipping", reservation.user_id)
+                continue
+            if user is None:
+                continue
+            user_cache[reservation.user_id] = user
+        email = user.email
+        if not email:
             continue
         print(f"TASK: Sending reminder mail to {email}")
         send_mails.append(mailer.async_send_mail(
-            user.get('locale'),
+            user.locale,
             'return_reservation_reminder',
             email,
             {'user': user, 'reservation': reservation},

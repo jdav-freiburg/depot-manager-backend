@@ -1,7 +1,6 @@
 from typing import Annotated, List, Optional, Dict
 from uuid import UUID, uuid4
 
-from authlib.oidc.core import UserInfo
 from fastapi import APIRouter, Depends, Body, Query, HTTPException, BackgroundTasks, Response
 from pymongo import DESCENDING
 
@@ -9,7 +8,7 @@ from depot_server.db import collections, DbItem, DbItemState, DbStrChange, \
     DbItemStateChanges, DbItemConditionChange, DbDateChange, DbIdChange, DbTagsChange, DbTotalReportStateChange, \
     DbItemReport
 from depot_server.db.model import DbReportElement
-from depot_server.helper.auth import Authentication
+from depot_server.auth import CurrentUser, Permission, get_current_user, require
 from depot_server.helper.util import utc_now
 from depot_server.mail.reservation_item_removed import send_reservation_item_removed
 from .models import Item, ItemInWrite, ReportItemInWrite, ItemCondition, ReservationState
@@ -101,10 +100,10 @@ async def _get_report(report_profile_id: Optional[UUID], report: List[ItemReport
     '/items',
     tags=['Item'],
     response_model=List[Item],
+    dependencies=[Depends(get_current_user)],
 )
 async def get_items(
         all: bool = Query(False),
-        _user: UserInfo = Depends(Authentication()),
 ) -> List[Item]:
     return [
         Item.model_validate(item, from_attributes=True)
@@ -116,10 +115,10 @@ async def get_items(
     '/items/{item_id}',
     tags=['Item'],
     response_model=Item,
+    dependencies=[Depends(get_current_user)],
 )
 async def get_item(
         item_id: UUID,
-        _user: UserInfo = Depends(Authentication()),
 ) -> Item:
     item_data = await collections.item_collection.find_one({'_id': item_id})
     if item_data is None:
@@ -135,7 +134,8 @@ async def get_item(
 @router.get(
         '/items/{item_id}/reservations',
         tags=['Reservation'],
-        response_model=List[Reservation]
+        response_model=List[Reservation],
+        dependencies=[Depends(get_current_user)],
 )
 async def get_reservation_history(
     item_id: UUID,
@@ -171,7 +171,7 @@ async def get_reservation_history(
 )
 async def create_item(
         item: ReportItemInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
+        user: CurrentUser = Depends(require(Permission.ITEM_EDIT)),
 ) -> Item:
     change_comment = item.change_comment
     db_item = DbItem(
@@ -180,7 +180,7 @@ async def create_item(
     )
     report = await _get_report(db_item.report_profile_id, item.report)
     await collections.item_collection.insert_one(db_item)
-    await _save_state(DbItem(id=db_item.id, name=""), db_item, report, change_comment, _user['sub'])
+    await _save_state(DbItem(id=db_item.id, name=""), db_item, report, change_comment, user.id)
     return Item.model_validate(db_item.model_dump(exclude_none=True))
 
 
@@ -193,7 +193,7 @@ async def update_item(
         item_id: UUID,
         background_tasks: BackgroundTasks,
         item: ItemInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
+        user: CurrentUser = Depends(require(Permission.ITEM_EDIT)),
 ) -> Item:
     item_data = await collections.item_collection.find_one({'_id': item_id})
     if item_data is None:
@@ -208,7 +208,7 @@ async def update_item(
         last_service=item_data.last_service,
         **item.model_dump(exclude_none=True, exclude={'change_comment', 'last_service', 'total_report_state'})
     )
-    await _save_state(item_data, db_item, None, change_comment, _user['sub'])
+    await _save_state(item_data, db_item, None, change_comment, user.id)
     if not await collections.item_collection.replace_one(db_item):
         raise HTTPException(404, f"Item {item_id} not found")
     # !Gone -> Gone -> Notify reservations
@@ -217,7 +217,12 @@ async def update_item(
             'item_id': item_id, 'end': {'$gte': utc_now()}, 'state': ReservationState.RESERVED
         }):
             reservation = await collections.reservation_collection.find_one({'_id': item_reservation.reservation_id})
-            background_tasks.add_task(send_reservation_item_removed, _user, db_item, reservation)
+            background_tasks.add_task(
+                send_reservation_item_removed,
+                user,
+                db_item,
+                reservation,
+            )
     return Item.model_validate(db_item, from_attributes=True)
 
 
@@ -229,7 +234,7 @@ async def update_item(
 async def report_item(
         item_id: UUID,
         item: ReportItemInWrite = Body(...),
-        _user: UserInfo = Depends(Authentication(require_manager=True)),
+        user: CurrentUser = Depends(require(Permission.ITEM_EDIT)),
 ) -> Item:
     item_data = await collections.item_collection.find_one({'_id': item_id})
     if item_data is None:
@@ -245,7 +250,7 @@ async def report_item(
 
     report = await _get_report(db_item.report_profile_id, item.report)
 
-    await _save_state(item_data, db_item, report, change_comment, _user['sub'])
+    await _save_state(item_data, db_item, report, change_comment, user.id)
     if not await collections.item_collection.replace_one(db_item):
         raise HTTPException(404, f"Item {item_id} not found")
     return Item.model_validate(db_item, from_attributes=True)
@@ -256,10 +261,10 @@ async def report_item(
     tags=['Item'],
     status_code=204,
     response_class=Response,
+    dependencies=[Depends(require(Permission.ITEM_DELETE))],
 )
 async def delete_item(
         item_id: UUID,
-        _user: UserInfo = Depends(Authentication(require_admin=True)),
 ) -> None:
     if not await collections.item_collection.delete_one({'_id': item_id}):
         raise HTTPException(404, f"Item {item_id} not found")

@@ -11,10 +11,11 @@ from depot_server.api2.models.announcement import Announcement
 
 
 @pytest.fixture
-def client():
+def client(as_user):
     """Create a FastAPI test client with the announcement router"""
     app = FastAPI()
     app.include_router(router)
+    as_user(app, "admin")
     return TestClient(app)
 
 
@@ -93,7 +94,7 @@ def test_get_announcement_not_found(client):
 def test_create_announcement_calls_repo(client):
     """Test POST /announcement calls NewsRepo.create_announcement with correct parameters"""
     announcement_id = uuid4()
-    author = "<user who made the request>"
+    author = "u1"
     now = datetime.now()
     expires = now + timedelta(days=7)
 
