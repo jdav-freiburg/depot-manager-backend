@@ -106,9 +106,16 @@ async def test_upload_unknown_type_rejected(service, manager, assets_cfg):
     assert files_on_disk(assets_cfg) == []
 
 
+def _record(calls):
+    async def fake(i, h):
+        calls.append((i, h))
+
+    return fake
+
+
 async def test_upload_previewable_sets_pending_and_schedules(service, manager, monkeypatch):
     calls = []
-    monkeypatch.setattr(preview_hook, "schedule_preview", lambda i, h: calls.append((i, h)))
+    monkeypatch.setattr(preview_hook, "schedule_preview", _record(calls))
     r = await up(service, manager, data=PNG, name="a.png")
     assert r.asset.preview_status == PreviewStatus.PENDING and calls == [(r.asset.id, r.asset.hash_)]
     d = await up(service, manager, data=PNG)  # dedup: no hook
@@ -241,7 +248,7 @@ async def test_replace_resets_preview_and_schedules(service, manager, monkeypatc
     a.preview_uri = "file://x/preview"
     await AssetRepo.save(a)
     calls = []
-    monkeypatch.setattr(preview_hook, "schedule_preview", lambda i, h: calls.append((i, h)))
+    monkeypatch.setattr(preview_hook, "schedule_preview", _record(calls))
     r = await service.replace_file(manager, a.id, chunks([PNG2]), "b.png")
     assert r.preview_status == PreviewStatus.PENDING and r.preview_uri is None
     assert calls == [(a.id, r.hash_)]

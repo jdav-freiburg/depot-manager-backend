@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import warnings
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -22,10 +23,14 @@ def _render(source: Path, target: Path) -> None:
     """Blocking: write a WebP thumbnail of `source` to `target` (via temp file + rename)."""
     tmp = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
     try:
-        with Image.open(source) as img:  # MAX_IMAGE_PIXELS stays at its default (decompression bomb guard)
-            img = ImageOps.exif_transpose(img)
-            img.thumbnail((PREVIEW_MAX_EDGE, PREVIEW_MAX_EDGE))
-            img.save(tmp, "WEBP")
+        # MAX_IMAGE_PIXELS stays at its default (decompression bomb guard); between 1x and 2x Pillow only
+        # warns, so turn that warning into an error as well.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(source) as img:
+                img = ImageOps.exif_transpose(img)
+                img.thumbnail((PREVIEW_MAX_EDGE, PREVIEW_MAX_EDGE))
+                img.save(tmp, "WEBP")
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)

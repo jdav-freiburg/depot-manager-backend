@@ -151,7 +151,7 @@ class AssetService:
             self.storage.discard(temp)  # no-op once committed
             raise
         if asset.preview_status == PreviewStatus.PENDING:
-            preview_hook.schedule_preview(asset.id, temp.sha256)
+            await preview_hook.schedule_preview(asset.id, temp.sha256)
         return result
 
     async def add_external(self, user: CurrentUser, url: str, asset_type: str,
@@ -257,7 +257,7 @@ class AssetService:
         # Previous replaced file is purged, unless it is still in use as current / replaced.
         self._delete_unless_current(old_replaced, new_uri, old_current)
         if asset.preview_status == PreviewStatus.PENDING:
-            preview_hook.schedule_preview(asset.id, temp.sha256)
+            await preview_hook.schedule_preview(asset.id, temp.sha256)
         return asset
 
     async def restore_file(self, user: CurrentUser, asset_id: UUID) -> Asset:
@@ -278,7 +278,7 @@ class AssetService:
                 raise AssetConflict(other.id, f"identical asset {other.id} already exists")
             await self._swap_replaced(user, asset)
         if asset.preview_status == PreviewStatus.PENDING:
-            preview_hook.schedule_preview(asset.id, asset.hash_)
+            await preview_hook.schedule_preview(asset.id, asset.hash_)
         return asset
 
     @staticmethod

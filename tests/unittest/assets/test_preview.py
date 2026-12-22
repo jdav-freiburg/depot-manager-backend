@@ -132,3 +132,11 @@ async def test_preview_unexpected_pillow_error_fails_cleanly(service, manager, s
     fresh = await AssetRepo.get_live(asset.id)
     assert fresh.preview_status == PreviewStatus.FAILED and fresh.preview_uri is None
     assert not list(storage.root.glob(f"{asset.id}/preview-*"))
+
+
+async def test_preview_bomb_warning_range_fails(service, manager, storage, monkeypatch):
+    asset = await up(service, manager, image_bytes((100, 100)))  # 10000 px
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 8000)  # 1x < 10000 <= 2x: Pillow only warns
+    assert await generate_preview(storage, asset.id, asset.hash_) == PreviewStatus.FAILED
+    fresh = await AssetRepo.get_live(asset.id)
+    assert fresh.preview_status == PreviewStatus.FAILED and fresh.preview_uri is None

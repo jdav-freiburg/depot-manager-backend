@@ -25,7 +25,7 @@ IT_UP_FLAGS ?= --build
 
 IT_UP = $(IT_COMPOSE) up -d --wait $(IT_UP_FLAGS)
 
-integration_up: ## start the integration test stack (postgres, mailpit, backend, fake IdP), building the image
+integration_up: ## start the integration test stack (postgres, mailpit, redis, backend, worker, beat, fake IdP), building the image
 	$(IT_UP)
 
 integration_down: ## stop the integration test stack and remove its volumes

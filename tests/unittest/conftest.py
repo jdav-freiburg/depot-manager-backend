@@ -1,3 +1,4 @@
+import contextlib
 import pytest
 import pytest_asyncio
 from tortoise import Tortoise
@@ -17,3 +18,4 @@ def no_broker(monkeypatch):
     from depot_server.worker import app
 
     monkeypatch.setattr(app, "send_task", lambda *args, **kwargs: None)
+    monkeypatch.setattr(app, "connection_for_write", lambda *args, **kwargs: contextlib.nullcontext())

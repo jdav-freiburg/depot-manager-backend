@@ -99,6 +99,7 @@ services:
   # Same image and environment as the backend so config is shared; only the API migrates.
   worker:
     image: depot-backend:integration
+    pull_policy: never
     environment:
       <<: *backend-env
       DEPOT_MIGRATE_ON_START: "false"
@@ -113,6 +114,7 @@ services:
 
   beat:
     image: depot-backend:integration
+    pull_policy: never
     environment:
       <<: *backend-env
       DEPOT_MIGRATE_ON_START: "false"
