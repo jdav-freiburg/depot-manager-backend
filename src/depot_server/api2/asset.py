@@ -21,7 +21,7 @@ from depot_server.logic.assets.errors import (
 from depot_server.logic.assets.service import AssetService
 from depot_server.logic.assets.storage import LocalStorage
 
-from .asset_delivery import asset_response
+from .asset_delivery import asset_response, preview_response
 from .models.asset import AssetInfo, AssetList, AssetPatch, ExternalAssetCreate
 
 CHUNK_SIZE = 64 * 1024
@@ -192,7 +192,11 @@ async def get_asset_info(user: User, service: Service, asset_id: UUID) -> AssetI
     return await asset_info(await service.get_readable(user, asset_id))
 
 
-# Step B adds `GET /asset/{asset_id}/preview` here.
+@router.get("/asset/{asset_id}/preview", dependencies=[Depends(get_current_user)], response_model=None)
+async def get_asset_preview(request: Request, user: User, service: Service, storage: Storage, asset_id: UUID,
+                            v: str | None = None) -> Response:
+    asset = await service.get_readable(user, asset_id)
+    return preview_response(request, asset, storage, v)
 
 
 @router.patch("/asset/{asset_id}", dependencies=[Editor])

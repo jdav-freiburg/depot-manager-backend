@@ -5,6 +5,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, RedirectResponse, Response
 
 from depot_server.db2.models.asset.asset import Asset
+from depot_server.db2.models.asset.enums import PreviewStatus
 from depot_server.logic.assets.errors import AssetNotFound
 from depot_server.logic.assets.sniff import is_external
 from depot_server.logic.assets.storage import LocalStorage
@@ -66,3 +67,23 @@ def asset_response(request: Request, asset: Asset, storage: LocalStorage, downlo
     headers["Content-Disposition"] = content_disposition(asset.original_filename, download)
     headers["X-Content-Type-Options"] = "nosniff"
     return FileResponse(path, media_type=asset.mime_id, headers=headers)
+
+
+def preview_response(request: Request, asset: Asset, storage: LocalStorage, version: str | None) -> Response:
+    if asset.preview_status != PreviewStatus.READY or asset.preview_uri is None:
+        raise AssetNotFound(str(asset.id))
+    try:
+        path = storage.path_for(asset.preview_uri)
+    except ValueError as e:
+        raise AssetNotFound(str(asset.id)) from e
+    if not path.is_file():
+        raise AssetNotFound(str(asset.id))
+
+    sha256 = asset.hash_
+    etag = f'"{sha256}-preview"'
+    headers = {"ETag": etag, "Cache-Control": cache_control(version, sha256)}
+    # etag_matches compares against '"<value>"', so the preview tag is passed as the value.
+    if etag_matches(request.headers.get("if-none-match"), f"{sha256}-preview"):
+        return Response(status_code=304, headers=headers)
+    headers["X-Content-Type-Options"] = "nosniff"
+    return FileResponse(path, media_type="image/webp", headers=headers)

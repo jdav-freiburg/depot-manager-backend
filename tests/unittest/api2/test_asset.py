@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -13,6 +14,7 @@ pytestmark = pytest.mark.asyncio
 
 PDF = b"%PDF-1.4\nhello\n%%EOF"
 PDF2 = b"%PDF-1.4\nother\n%%EOF"
+WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 "
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"\x00" * 20
 
 
@@ -274,3 +276,58 @@ async def test_body_below_cap_reaches_auth(make_client, limit_1mb):
     headers, body, total = _multipart(MIB, sent)  # file at the limit: multipart overhead must not trip the cap
     r = await c.post("/asset", content=body, headers=headers)
     assert r.status_code == 401 and sum(sent) == total
+
+
+async def test_schedule_preview_broker_down_does_not_fail_upload(manager_c, monkeypatch):
+    from depot_server.worker import app
+
+    def broker_down(*args, **kwargs):
+        raise ConnectionError("redis unreachable")
+
+    monkeypatch.setattr(app, "send_task", broker_down)
+    r = await upload(manager_c, data=PNG, name="b.png")
+    assert r.status_code == 201
+    assert r.json()["preview_status"] == "pending"
+
+
+async def test_preview_endpoint_404_while_pending(manager_c):
+    a = (await upload(manager_c, data=PNG, name="b.png")).json()
+    assert (await manager_c.get(f"/asset/{a['id']}/preview")).status_code == 404
+
+
+async def test_preview_endpoint_serves_ready(manager_c, seeded):
+    from depot_server.db2.models.asset.enums import PreviewStatus
+    from depot_server.db2.repository.asset.repo_asset import AssetRepo
+
+    a = (await upload(manager_c, data=PNG, name="b.png")).json()
+    sha = a["sha256"]
+    uri = f"file://{a['id']}/preview-{sha}.webp"
+    assert await AssetRepo.set_preview_if_hash(a["id"], sha, PreviewStatus.READY, uri)
+    target = Path(seeded.storage_path) / a["id"] / f"preview-{sha}.webp"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(WEBP)
+
+    r = await manager_c.get(f"/asset/{a['id']}/preview")
+    assert r.status_code == 200 and r.content == WEBP
+    assert r.headers["content-type"] == "image/webp"
+    assert r.headers["etag"] == f'"{sha}-preview"' and "immutable" not in r.headers["cache-control"]
+    r304 = await manager_c.get(f"/asset/{a['id']}/preview", headers={"If-None-Match": f'"{sha}-preview"'})
+    assert r304.status_code == 304
+    rv = await manager_c.get(f"/asset/{a['id']}/preview?v={sha}")
+    assert "immutable" in rv.headers["cache-control"]
+
+
+async def test_preview_endpoint_respects_visibility(manager_c, member_c, seeded):
+    from depot_server.db2.models.asset.enums import PreviewStatus
+    from depot_server.db2.repository.asset.repo_asset import AssetRepo
+
+    a = (await upload(manager_c, data=PNG, name="b.png", visibility="internal")).json()
+    sha = a["sha256"]
+    assert await AssetRepo.set_preview_if_hash(a["id"], sha, PreviewStatus.READY,
+                                               f"file://{a['id']}/preview-{sha}.webp")
+    target = Path(seeded.storage_path) / a["id"] / f"preview-{sha}.webp"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(WEBP)
+
+    assert (await manager_c.get(f"/asset/{a['id']}/preview")).status_code == 200
+    assert (await member_c.get(f"/asset/{a['id']}/preview")).status_code == 404
