@@ -48,6 +48,9 @@ db:
 cosmetics:
   tag_default_color: "#000000"
 
+celery:
+  broker_url: redis://127.0.0.1:6379/0
+
 assets:
   storage_path: ./assets
   max_upload_mb: 50

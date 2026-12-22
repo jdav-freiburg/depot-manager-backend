@@ -110,6 +110,10 @@ class AssetsConfig(BaseModel):
     mime_types: List[MimeTypeConfig] = Field(default_factory=list)
 
 
+class CeleryConfig(BaseModel):
+    broker_url: str = Field(..., description="Celery broker, e.g. redis://redis:6379/0")
+
+
 class Config(BaseModel):
     debug: bool = Field(default=False,
                         description="Debug mode: logs a startup warning; never enable in production")
@@ -120,6 +124,7 @@ class Config(BaseModel):
     db: DbConfig = Field(...)
     cosmetics: CosmeticsConfig = Field(...)
     assets: AssetsConfig = Field(...)
+    celery: CeleryConfig = Field(...)
     frontend_base_url: str = Field(...)
     allow_origins: List[str] = Field(...)
     log_level: Loglevel = Field(default="INFO")
