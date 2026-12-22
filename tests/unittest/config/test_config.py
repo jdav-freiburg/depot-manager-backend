@@ -105,3 +105,13 @@ def test_authentik_type_without_base_url_token_env_fails_at_load(monkeypatch):
 def test_packaged_config_debug_off(monkeypatch):
     cfg = _packaged(monkeypatch)
     assert cfg.debug is False
+
+
+def test_packaged_config_has_asset_defaults():
+    from depot_server.config import config as cfg
+    assert cfg.assets.max_upload_mb == 50
+    assert cfg.assets.bin_retention_days == 30
+    assert cfg.assets.unreferenced_grace_hours == 24
+    types = {t.name: t.default_visibility for t in cfg.assets.types}
+    assert types["inspection_instruction"] == "internal" and types["item_image"] == "member"
+    assert {m.mime for m in cfg.assets.mime_types if m.preview} == {"image/jpeg", "image/png", "image/webp"}

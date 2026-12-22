@@ -15,6 +15,8 @@ x-backend-env: &backend-env
   API_CONFIG_FRONTEND_BASE_URL: http://localhost:4201
   API_CONFIG_DEBUG: "false"
   API_CONFIG_LOG_LEVEL: DEBUG
+  API_CONFIG_ASSETS_STORAGE_PATH: /data/assets
+  API_CONFIG_CELERY_BROKER_URL: redis://redis:6379/0
 
 services:
   postgres:
@@ -58,52 +60,70 @@ services:
       timeout: 3s
       retries: 30
 
-  # One-shot job: apply database migrations before the backend starts.
-  migrate:
-    build:
-      context: ../..
-    image: depot-backend:integration
-    environment: *backend-env
-    command: ["tortoise", "-c", "depot_server.config.TORTOISE_ORM", "migrate"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      fake-idp:
-        condition: service_healthy
-
   backend:
     build:
       context: ../..
+      dockerfile: docker/Dockerfile
     image: depot-backend:integration
     environment: *backend-env
+    # Asset storage shared with the worker. A fresh named volume inherits the image's app:app ownership.
+    volumes:
+      - assets:/data/assets
     ports:
       - "58000:80"
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
       fake-idp:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/v1/depot/version')"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/depot/version"]
       interval: 2s
       timeout: 3s
       retries: 30
 
-  # Future extension point: background workers (e.g. celery) and their broker go here.
-  # Use the same image and environment as the backend so they share config, and point
-  # their SMTP at mailpit so the `mailbox` fixture sees their mails too.
-  #
-  # redis:
-  #   image: redis:7-alpine
-  #
-  # worker:
-  #   image: depot-backend:integration
-  #   environment: *backend-env
-  #   command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
-  #   depends_on:
-  #     migrate:
-  #       condition: service_completed_successfully
-  #     redis:
-  #       condition: service_started
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Same image and environment as the backend so config is shared; only the API migrates.
+  worker:
+    image: depot-backend:integration
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
+    volumes:
+      - assets:/data/assets
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    image: depot-backend:integration
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    command: ["celery", "-A", "depot_server.worker", "beat", "--loglevel=info"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  assets:

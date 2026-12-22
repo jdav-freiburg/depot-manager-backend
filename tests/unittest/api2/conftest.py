@@ -26,3 +26,7 @@ def as_user():
 
     for app in apps:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+# Asset fixtures (tmp storage, seeded catalog, items) are shared with the asset logic tests.
+from ..assets.conftest import assets_cfg, make_item, seeded  # noqa: E402,F401

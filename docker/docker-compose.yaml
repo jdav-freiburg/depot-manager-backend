@@ -1,0 +1,113 @@
+name: jdav-depot-backend
+
+x-backend-build: &backend-build
+  context: ..
+  dockerfile: docker/Dockerfile
+
+x-backend-volumes: &backend-volumes
+  - assets:/data/assets
+  - db:/data/db
+
+services:
+  backend:
+    build: *backend-build
+    image: jdav-depot-backend:latest
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes: *backend-volumes
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment: &backend-env
+      # Override any config.yaml variable by typing API_CONFIG_<container>_<container...>_<variable>
+      # where the names are automagically converted from camelCase to underscore_notation (ignoring casing).
+
+      # Set this if you use different origin
+      # API_CONFIG_ALLOW_ORIGINS: "['https://api.depot.example.com']"
+      API_CONFIG_ALLOW_ORIGINS: "['https://depot.jdav-freiburg.de']"
+
+      API_CONFIG_FRONTEND_BASE_URL: "https://depot.jdav-freiburg.de"
+
+      API_CONFIG_MONGO_URI: "mongodb://mongo/depot"
+
+      # v2 database (sqlite on the `db` volume); the entrypoint migrates it on every start
+      API_CONFIG_DB: "{engine: sqlite, database: /data/db/depot.sqlite}"
+
+      API_CONFIG_OAUTH2_SERVER_METADATA_URL: "https://auth.jdav-freiburg.de/.well-known/openid-configuration"
+      API_CONFIG_OAUTH2_CLIENT_ID: "depot"
+      API_CONFIG_OAUTH2_CLIENT_SECRET: "8jlwHTq3gwrrJvxd4oEEAI010rflgMP1"
+
+      API_CONFIG_DEBUG: "false"
+
+      # Where uploaded assets are stored (backed by the `assets` volume)
+      API_CONFIG_ASSETS_STORAGE_PATH: "/data/assets"
+
+      # User directory (names, emails, roles for /users and mails). Required: the backend refuses to start with
+      # the in-memory dev directory.
+      API_CONFIG_DIRECTORY_TYPE: "authentik"
+      API_CONFIG_DIRECTORY_AUTHENTIK_BASE_URL: "https://auth.jdav-freiburg.de"
+      API_CONFIG_DIRECTORY_AUTHENTIK_TOKEN: "SET-ME-authentik-service-account-token"
+
+      #API_CONFIG_MAIL_HOST: "mail"
+      API_CONFIG_MAIL_HOST: "dummy" # Not sending mails for now
+      API_CONFIG_MAIL_SENDER: "support@jdav-freiburg.de"
+
+      # Celery broker (the backend enqueues previews, worker/beat consume/schedule)
+      API_CONFIG_CELERY_BROKER_URL: "redis://redis:6379/0"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/depot/version"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Background worker (previews, sweeps). Same image/config as the backend; only the API migrates.
+  worker:
+    build: *backend-build
+    image: jdav-depot-backend:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
+    volumes: *backend-volumes
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Periodic task scheduler (exactly one instance).
+  beat:
+    build: *backend-build
+    image: jdav-depot-backend:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "depot_server.worker", "beat", "--loglevel=info"]
+    volumes: *backend-volumes
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:6
+    ports:
+      - "27017:27017"
+
+volumes:
+  assets:
+  db:

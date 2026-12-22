@@ -4,6 +4,7 @@ The tests expect the docker compose stack in this folder to be running
 (`make integration_up`, or just `make integration`).
 """
 import asyncio
+import socket
 import time
 from typing import AsyncIterator, Callable, Iterator, Sequence
 
@@ -38,6 +39,15 @@ def _reachable() -> list[str]:
     except httpx.HTTPError as e:
         problems.append(f"mailpit at {settings.MAILPIT_URL}: {e!r}")
 
+    try:
+        host, _, port = settings.REDIS_ADDR.rpartition(":")
+        with socket.create_connection((host, int(port)), timeout=2) as sock:
+            sock.sendall(b"PING\r\n")
+            if not sock.recv(64).startswith(b"+PONG"):
+                problems.append(f"redis at {settings.REDIS_ADDR}: unexpected reply to PING")
+    except OSError as e:
+        problems.append(f"redis at {settings.REDIS_ADDR}: {e!r}")
+
     async def check_db() -> None:
         conn = await asyncpg.connect(settings.DB_DSN, timeout=2)
         await conn.close()
@@ -51,7 +61,7 @@ def _reachable() -> list[str]:
 
 @pytest.fixture(scope="session", autouse=True)
 def stack_ready() -> None:
-    """Wait until backend, fake IdP, Postgres and Mailpit are reachable, else fail with a clear message."""
+    """Wait until backend, fake IdP, Postgres, Redis and Mailpit are reachable, else fail with a clear message."""
     deadline = time.monotonic() + settings.STACK_TIMEOUT
     while problems := _reachable():
         if time.monotonic() > deadline:

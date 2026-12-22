@@ -52,7 +52,7 @@ started with docker compose (`tests/integration/docker-compose.yaml`).
 Layout:
 - `tests/integration/test/`: the test cases.
 - Backend config: packaged `src/depot_server/config.yaml` plus `API_CONFIG_*` env overrides in
-  `docker-compose.yaml` (`x-backend-env` anchor).
+  `tests/integration/docker-compose.yaml` (`x-backend-env` anchor).
 - A new required setting needs a compose env entry only if its default is wrong for the stack;
   `tests/unittest/integration_support/test_compose_config.py` guards that the env yields a valid `Config`.
 - Fake IdP (`tests/integration/fake_idp/`): serves `/.well-known/openid-configuration`, `/jwks`,
@@ -76,6 +76,19 @@ To bump the version, either edit the version in `pyproject.toml` or use
 ## Deployment server
 
 Use a ASGI server and run the `depot_server.api:app` module.
+
+### Docker
+- Docker files live in `docker/`; build context is the repo root.
+- Manual compose use: `docker compose -f docker/docker-compose.yaml up`.
+- The image entrypoint (`docker/docker-entrypoint.sh`) runs `tortoise -c depot_server.config.TORTOISE_ORM migrate` on every start, then the `CMD`.
+- If the migration fails, the container exits with its error code and the server does not start.
+- `DEPOT_MIGRATE_ON_START=false` skips the migration (only the exact value `false`), e.g. for worker containers.
+- Production compose keeps the sqlite v2 database on the `db` volume at `/data/db`; assets are on `/data/assets`.
+- Healthcheck: `curl -fsS http://127.0.0.1/api/v1/depot/version`.
+- Compose also runs `redis` (broker), `worker` (`celery -A depot_server.worker worker`) and `beat` (scheduler, exactly one instance).
+- Broker config: `API_CONFIG_CELERY_BROKER_URL=redis://redis:6379/0`; needed by backend, worker and beat (the backend enqueues previews).
+- Only the API migrates; worker and beat set `DEPOT_MIGRATE_ON_START=false` and wait for the healthy backend.
+- Backend and worker share the `assets` volume (and the sqlite `db` volume in production compose).
 
 ### Todo
 - [ ] add meta to each model, to keep table name disconnected from model name,
