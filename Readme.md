@@ -85,6 +85,10 @@ Use a ASGI server and run the `depot_server.api:app` module.
 - `DEPOT_MIGRATE_ON_START=false` skips the migration (only the exact value `false`), e.g. for worker containers.
 - Production compose keeps the sqlite v2 database on the `db` volume at `/data/db`; assets are on `/data/assets`.
 - Healthcheck: `curl -fsS http://127.0.0.1/api/v1/depot/version`.
+- Compose also runs `redis` (broker), `worker` (`celery -A depot_server.worker worker`) and `beat` (scheduler, exactly one instance).
+- Broker config: `API_CONFIG_CELERY_BROKER_URL=redis://redis:6379/0`; needed by backend, worker and beat (the backend enqueues previews).
+- Only the API migrates; worker and beat set `DEPOT_MIGRATE_ON_START=false` and wait for the healthy backend.
+- Backend and worker share the `assets` volume (and the sqlite `db` volume in production compose).
 
 ### Todo
 - [ ] add meta to each model, to keep table name disconnected from model name,

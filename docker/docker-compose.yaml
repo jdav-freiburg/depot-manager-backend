@@ -1,17 +1,25 @@
 name: jdav-depot-backend
 
+x-backend-build: &backend-build
+  context: ..
+  dockerfile: docker/Dockerfile
+
+x-backend-volumes: &backend-volumes
+  - assets:/data/assets
+  - db:/data/db
+
 services:
   backend:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
+    build: *backend-build
+    image: jdav-depot-backend:latest
     restart: unless-stopped
     ports:
       - "3000:80"
-    volumes:
-      - assets:/data/assets
-      - db:/data/db
-    environment:
+    volumes: *backend-volumes
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment: &backend-env
       # Override any config.yaml variable by typing API_CONFIG_<container>_<container...>_<variable>
       # where the names are automagically converted from camelCase to underscore_notation (ignoring casing).
 
@@ -44,12 +52,56 @@ services:
       #API_CONFIG_MAIL_HOST: "mail"
       API_CONFIG_MAIL_HOST: "dummy" # Not sending mails for now
       API_CONFIG_MAIL_SENDER: "support@jdav-freiburg.de"
+
+      # Celery broker (the backend enqueues previews, worker/beat consume/schedule)
+      API_CONFIG_CELERY_BROKER_URL: "redis://redis:6379/0"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/depot/version"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Background worker (previews, sweeps). Same image/config as the backend; only the API migrates.
+  worker:
+    build: *backend-build
+    image: jdav-depot-backend:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "depot_server.worker", "worker", "--loglevel=info"]
+    volumes: *backend-volumes
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Periodic task scheduler (exactly one instance).
+  beat:
+    build: *backend-build
+    image: jdav-depot-backend:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "depot_server.worker", "beat", "--loglevel=info"]
+    volumes: *backend-volumes
+    environment:
+      <<: *backend-env
+      DEPOT_MIGRATE_ON_START: "false"
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   mongo:
     image: mongo:6
