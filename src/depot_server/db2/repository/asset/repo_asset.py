@@ -5,7 +5,7 @@ from uuid import UUID
 from tortoise.expressions import Q
 
 from depot_server.db2.models import Asset, Item, StorageLocation
-from depot_server.db2.models.asset.enums import Visibility
+from depot_server.db2.models.asset.enums import PreviewStatus, Visibility
 from depot_server.db2.repository.base import BaseRepo
 
 
@@ -40,6 +40,13 @@ class AssetRepo(BaseRepo):
             for name, value in values.items():
                 setattr(asset, name, value)
         return bool(updated)
+
+    @classmethod
+    async def set_preview_if_hash(cls, asset_id: UUID, sha256: str, status: PreviewStatus,
+                                  uri: str | None) -> bool:
+        """Worker write of preview_status / preview_uri; only if the asset is live and still has file `sha256`."""
+        return bool(await Asset.filter(pk=asset_id, deleted_at=None, hash_=sha256).update(
+            preview_status=status, preview_uri=uri))
 
     @classmethod
     async def restore_binned(cls, asset: Asset, released_at: datetime | None) -> bool:
