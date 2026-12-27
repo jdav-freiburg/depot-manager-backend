@@ -86,15 +86,11 @@ async def test_delete_announcement_removes_row(tortoise_db: None) -> None:
         await announcement_logic.get_announcement(created.id)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: update_announcement leaks the repository's ItemNotFound instead of a "
-                                       "logic error, so the API answers 500 instead of 404")
 async def test_update_unknown_announcement_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await announcement_logic.update_announcement(uuid4(), _pending())
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: delete_announcement leaks the repository's ItemNotFound instead of a "
-                                       "logic error, so the API answers 500 instead of 404")
 async def test_delete_unknown_announcement_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await announcement_logic.delete_announcement(uuid4())

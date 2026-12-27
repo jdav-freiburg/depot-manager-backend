@@ -73,15 +73,11 @@ async def test_delete_tag_removes_row(tortoise_db: None) -> None:
         await tag_logic.get_tag(created.id)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: update_tag leaks the repository's ItemNotFound instead of a logic "
-                                       "error, so the API answers 500 instead of 404")
 async def test_update_unknown_tag_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await tag_logic.update_tag(uuid4(), TagPending(name="t", description="d", color="#000000"))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: delete_tag leaks the repository's ItemNotFound instead of a logic "
-                                       "error, so the API answers 500 instead of 404")
 async def test_delete_unknown_tag_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await tag_logic.delete_tag(uuid4())

@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 
 from depot_server.api2.models.tag import Tag, TagPending
 from depot_server.db2.models.item.tag import Tag as DbTag
+from depot_server.db2.repository.base import ItemNotFound
 from depot_server.db2.repository.item.repo_tag import TagRepo
 from depot_server.logic.errors import EntityNotFound
 
@@ -26,8 +27,14 @@ async def create_tag(tag: TagPending) -> Tag:
 
 
 async def update_tag(tag_id: UUID, tag: TagPending) -> Tag:
-    return tag_from_orm(await TagRepo.update_tag(tag_id, **tag.model_dump()))
+    try:
+        return tag_from_orm(await TagRepo.update_tag(tag_id, **tag.model_dump()))
+    except ItemNotFound as ex:
+        raise EntityNotFound("Tag not found") from ex
 
 
 async def delete_tag(tag_id: UUID) -> None:
-    await TagRepo.delete_tag(tag_id)
+    try:
+        await TagRepo.delete_tag(tag_id)
+    except ItemNotFound as ex:
+        raise EntityNotFound("Tag not found") from ex

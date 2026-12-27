@@ -2,6 +2,7 @@ from uuid import UUID
 
 from depot_server.api2.models.announcement import Announcement, AnnouncementPending
 from depot_server.db2.models.news import NewsEntry
+from depot_server.db2.repository.base import ItemNotFound
 from depot_server.db2.repository.repo_news import NewsRepo
 from depot_server.logic.errors import EntityNotFound
 
@@ -37,9 +38,15 @@ async def create_announcement(author: str, announcement: AnnouncementPending) ->
 
 
 async def update_announcement(announcement_id: UUID, announcement: AnnouncementPending) -> Announcement:
-    entry = await NewsRepo.update_announcement(announcement_id, **announcement.model_dump())
+    try:
+        entry = await NewsRepo.update_announcement(announcement_id, **announcement.model_dump())
+    except ItemNotFound as ex:
+        raise EntityNotFound("Announcement not found") from ex
     return announcement_from_orm(entry)
 
 
 async def delete_announcement(announcement_id: UUID) -> None:
-    await NewsRepo.delete_announcement(announcement_id)
+    try:
+        await NewsRepo.delete_announcement(announcement_id)
+    except ItemNotFound as ex:
+        raise EntityNotFound("Announcement not found") from ex

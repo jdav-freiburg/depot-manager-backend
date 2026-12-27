@@ -101,9 +101,6 @@ async def test_update_item_group_can_clear_optional_fields(tortoise_db: None) ->
     assert updated.manufacturer is None and updated.max_lifespan is None
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: update_item_group passes the parent UUID to setattr(group, 'parent', "
-                                       "...), which Tortoise rejects (expects an ItemGroup), so setting a parent on "
-                                       "update fails with a ValidationError (500)")
 async def test_update_item_group_with_parent(tortoise_db: None) -> None:
     parent = await item_group_logic.create_item_group(_pending(name="parent"))
     child = await item_group_logic.create_item_group(_pending(name="child"))
@@ -112,6 +109,26 @@ async def test_update_item_group_with_parent(tortoise_db: None) -> None:
 
     assert updated.parent == parent.id
     assert (await item_group_logic.get_item_group(child.id)).parent == parent.id
+
+
+async def test_update_item_group_can_clear_parent(tortoise_db: None) -> None:
+    parent = await item_group_logic.create_item_group(_pending(name="parent"))
+    child = await item_group_logic.create_item_group(_pending(name="child", parent=parent.id))
+
+    updated = await item_group_logic.update_item_group(child.id, _pending(name="child"))
+
+    assert updated.parent is None
+    assert (await item_group_logic.get_item_group(child.id)).parent is None
+
+
+async def test_update_item_group_unknown_parent_raises_invalid_reference(tortoise_db: None) -> None:
+    child = await item_group_logic.create_item_group(_pending(name="child"))
+    missing = uuid4()
+
+    with pytest.raises(InvalidReference, match=str(missing)):
+        await item_group_logic.update_item_group(child.id, _pending(name="child", parent=missing))
+
+    assert (await item_group_logic.get_item_group(child.id)).parent is None
 
 
 async def test_delete_item_group_removes_row(tortoise_db: None) -> None:
@@ -123,15 +140,11 @@ async def test_delete_item_group_removes_row(tortoise_db: None) -> None:
         await item_group_logic.get_item_group(created.id)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: update_item_group leaks the repository's ItemNotFound instead of a "
-                                       "logic error, so the API answers 500 instead of 404")
 async def test_update_unknown_item_group_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await item_group_logic.update_item_group(uuid4(), _pending())
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: delete_item_group leaks the repository's ItemNotFound instead of a "
-                                       "logic error, so the API answers 500 instead of 404")
 async def test_delete_unknown_item_group_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await item_group_logic.delete_item_group(uuid4())

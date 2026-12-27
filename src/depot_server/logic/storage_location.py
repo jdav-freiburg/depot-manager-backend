@@ -67,6 +67,7 @@ async def update_storage_location(location_id: UUID, payload: StorageLocationPen
 
 async def delete_storage_location(location_id: UUID) -> None:
     db_loc = await StorageLocationRepo.get_by_id(location_id)
-    if db_loc is not None:
-        await lifecycle.set_location_map(db_loc, None)  # release the map before the row goes
+    if db_loc is None:
+        raise EntityNotFound(_NOT_FOUND)
+    await lifecycle.set_location_map(db_loc, None)  # release the map before the row goes
     await StorageLocationRepo.delete_by_id(location_id)

@@ -50,8 +50,21 @@ async def create_item_group(item_group: ItemGroupPending) -> ItemGroup:
 
 
 async def update_item_group(item_group_id: UUID, item_group: ItemGroupPending) -> ItemGroup:
-    return item_group_from_orm(await ItemGroupRepo.update_item_group(item_group_id, **_db_values(item_group)))
+    parent_id = item_group.parent
+    if parent_id is not None and await ItemGroupRepo.get_by_id(parent_id) is None:
+        raise InvalidReference(f"Parent ItemGroup {parent_id} not found")
+    values = _db_values(item_group)
+    # `parent` is the FK relation on the ORM model and expects an ItemGroup; the API sends the raw key
+    del values["parent"]
+    values["parent_id"] = parent_id
+    try:
+        return item_group_from_orm(await ItemGroupRepo.update_item_group(item_group_id, **values))
+    except ItemNotFound as ex:
+        raise EntityNotFound("ItemGroup not found") from ex
 
 
 async def delete_item_group(item_group_id: UUID) -> None:
-    await ItemGroupRepo.delete_by_id(item_group_id)
+    try:
+        await ItemGroupRepo.delete_by_id(item_group_id)
+    except ItemNotFound as ex:
+        raise EntityNotFound("ItemGroup not found") from ex

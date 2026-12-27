@@ -243,8 +243,6 @@ async def test_delete_without_map(tortoise_db: None) -> None:
         await location_logic.get_storage_location(created.id)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: delete_storage_location leaks the repository's ItemNotFound instead of "
-                                       "a logic error, so the API answers 500 instead of 404")
 async def test_delete_unknown_location_raises_entity_not_found(tortoise_db: None) -> None:
     with pytest.raises(EntityNotFound):
         await location_logic.delete_storage_location(uuid4())
