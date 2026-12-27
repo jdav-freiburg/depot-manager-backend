@@ -1,12 +1,12 @@
 """Access tokens for the integration tests, minted by the fake IdP (tests/integration/fake_idp)."""
-from typing import Sequence
+from collections.abc import Sequence
 
 import httpx
 
 from .. import settings
 
 
-def mint(sub: str = "it-user", roles: Sequence[str] = (), teams: Sequence[str] = (), **overrides) -> str:
+def mint(sub: str = "it-user", roles: Sequence[str] = (), teams: Sequence[str] = (), **overrides: object) -> str:
     """Return a signed access token.
 
     ``overrides`` are passed through to the fake IdP (``aud``, ``iss``, ``exp_in``, ``extra``).

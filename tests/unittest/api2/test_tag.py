@@ -1,13 +1,18 @@
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+import pytest
 
-from depot_server.api2.models.tag import Tag
+from depot_server.api2.models.tag import Tag, TagPending
 from depot_server.api2.tag import router
+from depot_server.logic.errors import EntityNotFound
+
+from .conftest import AsUser
+
+LOGIC = "depot_server.api2.tag.tag_logic"
 
 
 # Pydantic model tests
@@ -19,7 +24,7 @@ from depot_server.api2.tag import router
         ("#000000", "#000000"),
     ],
 )
-def test_color_normalizes_to_lowercase_and_strips(input_color, expected):
+def test_color_normalizes_to_lowercase_and_strips(input_color: str, expected: str) -> None:
     t = Tag(id=uuid4(), name="tag", description="d", color=input_color)
     assert t.color == expected
 
@@ -36,14 +41,14 @@ def test_color_normalizes_to_lowercase_and_strips(input_color, expected):
         None,  # null
     ],
 )
-def test_invalid_colors_raise_validation_error(bad_color):
+def test_invalid_colors_raise_validation_error(bad_color: str | None) -> None:
     with pytest.raises(ValidationError):
         Tag(id=uuid4(), name="tag", description="d", color=bad_color)
 
 
-# API endpoint tests with mocked repository
+# API endpoint tests with mocked logic layer
 @pytest.fixture
-def client(as_user):
+def client(as_user: AsUser) -> TestClient:
     """Create a FastAPI test client with the tag router"""
     app = FastAPI()
     app.include_router(router)
@@ -51,146 +56,90 @@ def client(as_user):
     return TestClient(app)
 
 
-def test_get_tags_calls_repo_get_all(client):
-    """Test GET /tag calls TagRepo.get_all_tags with correct parameters"""
-    tag_id = uuid4()
-    mock_db_tag = MagicMock()
-    mock_db_tag.id = tag_id
-    mock_db_tag.name = "test_tag"
-    mock_db_tag.description = "test desc"
-    mock_db_tag.color = "#abcdef"
+def _tag(**overrides: str) -> Tag:
+    values = {"id": uuid4(), "name": "tag", "description": "desc", "color": "#abcdef", **overrides}
+    return Tag(**values)
 
-    with patch("depot_server.api2.tag.TagRepo.get_all_tags", new_callable=AsyncMock) as mock_get_all:
-        mock_get_all.return_value = [mock_db_tag]
+
+def test_get_tags_returns_logic_result(client: TestClient) -> None:
+    tag = _tag(name="test_tag")
+    with patch(f"{LOGIC}.get_tags", new_callable=AsyncMock, return_value=[tag]) as get_tags:
         response = client.get("/tag")
 
-        # Verify repo method was called once
-        mock_get_all.assert_called_once()
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 1
-        assert data[0]["id"] == str(tag_id)
-        assert data[0]["name"] == "test_tag"
+    get_tags.assert_awaited_once_with()
+    assert response.status_code == 200
+    assert response.json() == [{"id": str(tag.id), "name": "test_tag", "description": "desc", "color": "#abcdef"}]
 
 
-def test_get_tag_by_id_calls_repo(client):
-    """Test GET /tag/{tag_id} calls TagRepo.get_tag_by_id with correct id"""
+def test_get_tag_passes_id_to_logic(client: TestClient) -> None:
+    tag = _tag(name="single_tag")
+    with patch(f"{LOGIC}.get_tag", new_callable=AsyncMock, return_value=tag) as get_tag:
+        response = client.get(f"/tag/{tag.id}")
+
+    get_tag.assert_awaited_once_with(tag.id)
+    assert response.status_code == 200
+    assert response.json()["id"] == str(tag.id)
+    assert response.json()["name"] == "single_tag"
+
+
+def test_get_tag_with_invalid_uuid_is_422(client: TestClient) -> None:
+    with patch(f"{LOGIC}.get_tag", new_callable=AsyncMock) as get_tag:
+        assert client.get("/tag/not-a-uuid").status_code == 422
+    get_tag.assert_not_called()
+
+
+def test_get_tag_not_found_maps_to_404(client: TestClient) -> None:
+    with patch(f"{LOGIC}.get_tag", new_callable=AsyncMock, side_effect=EntityNotFound("Tag not found")):
+        response = client.get(f"/tag/{uuid4()}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Tag not found"}
+
+
+def test_create_tag_passes_payload_to_logic(client: TestClient) -> None:
+    created = _tag(name="new_tag", description="new desc", color="#123456")
+    with patch(f"{LOGIC}.create_tag", new_callable=AsyncMock, return_value=created) as create_tag:
+        response = client.post("/tag", json={"name": "new_tag", "description": "new desc", "color": "#123456"})
+
+    create_tag.assert_awaited_once_with(TagPending(name="new_tag", description="new desc", color="#123456"))
+    assert response.status_code == 200
+    assert response.json()["name"] == "new_tag"
+
+
+@pytest.mark.parametrize("payload", [{}, {"name": "n", "description": "d"}, {"name": "n", "color": "#000000"}])
+def test_create_tag_with_incomplete_body_is_422(client: TestClient, payload: dict[str, str]) -> None:
+    with patch(f"{LOGIC}.create_tag", new_callable=AsyncMock) as create_tag:
+        assert client.post("/tag", json=payload).status_code == 422
+    create_tag.assert_not_called()
+
+
+def test_update_tag_passes_id_and_payload_unchanged(client: TestClient) -> None:
+    updated = _tag(name="updated_tag", description="updated desc", color="#aabbcc")
+    with patch(f"{LOGIC}.update_tag", new_callable=AsyncMock, return_value=updated) as update_tag:
+        response = client.put(
+            f"/tag/{updated.id}", json={"name": "updated_tag", "description": "updated desc", "color": "#AABBCC"})
+
+    # TagPending does not normalise the colour; the response model does
+    update_tag.assert_awaited_once_with(
+        updated.id, TagPending(name="updated_tag", description="updated desc", color="#AABBCC"))
+    assert response.status_code == 200
+    assert response.json()["name"] == "updated_tag"
+
+
+def test_delete_tag_passes_id_to_logic(client: TestClient) -> None:
     tag_id = uuid4()
-    mock_db_tag = MagicMock()
-    mock_db_tag.id = tag_id
-    mock_db_tag.name = "single_tag"
-    mock_db_tag.description = "desc"
-    mock_db_tag.color = "#ff0000"
-
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
-        mock_get.return_value = mock_db_tag
-        response = client.get(f"/tag/{tag_id}")
-
-        # Verify repo method was called with correct tag_id
-        mock_get.assert_called_once_with(tag_id)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["id"] == str(tag_id)
-        assert data["name"] == "single_tag"
-
-
-def test_get_tag_not_found(client):
-    """Test GET /tag/{tag_id} returns 404 when tag not found"""
-    tag_id = uuid4()
-
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
-        mock_get.return_value = None
-        response = client.get(f"/tag/{tag_id}")
-
-        assert response.status_code == 404
-        assert response.json()["detail"] == "Tag not found"
-
-
-def test_create_tag_calls_repo(client):
-    """Test POST /tag calls TagRepo.create_tag with correct parameters"""
-    tag_id = uuid4()
-    mock_db_tag = MagicMock()
-    mock_db_tag.id = tag_id
-    mock_db_tag.name = "new_tag"
-    mock_db_tag.description = "new desc"
-    mock_db_tag.color = "#123456"
-
-    with patch("depot_server.api2.tag.TagRepo.create_tag", new_callable=AsyncMock) as mock_create:
-        mock_create.return_value = mock_db_tag
-
-        payload = {"name": "new_tag", "description": "new desc", "color": "#123456"}
-        response = client.post("/tag", json=payload)
-
-        # Verify repo create was called with the payload fields
-        mock_create.assert_called_once()
-        call_kwargs = mock_create.call_args[1]
-        assert call_kwargs["name"] == "new_tag"
-        assert call_kwargs["description"] == "new desc"
-        # color should be normalized to lowercase
-        assert call_kwargs["color"] == "#123456"
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["name"] == "new_tag"
-
-
-def test_update_tag_calls_repo(client):
-    """Test PUT /tag/{tag_id} calls TagRepo.update_tag with correct parameters"""
-    tag_id = uuid4()
-    mock_db_tag = MagicMock()
-    mock_db_tag.id = tag_id
-    mock_db_tag.name = "updated_tag"
-    mock_db_tag.description = "updated desc"
-    mock_db_tag.color = "#aabbcc"
-
-    with patch("depot_server.api2.tag.TagRepo.update_tag", new_callable=AsyncMock) as mock_update:
-        mock_update.return_value = mock_db_tag
-
-        payload = {"name": "updated_tag", "description": "updated desc", "color": "#AABBCC"}
-        response = client.put(f"/tag/{tag_id}", json=payload)
-
-        # Verify repo update was called with correct tag_id and payload
-        mock_update.assert_called_once()
-        call_args = mock_update.call_args
-        assert call_args[0][0] == tag_id  # First positional arg is tag_id
-        call_kwargs = call_args[1]
-        assert call_kwargs["name"] == "updated_tag"
-        assert call_kwargs["description"] == "updated desc"
-        # Note: color is passed as-is (not normalized by TagPending model)
-        assert call_kwargs["color"] == "#AABBCC"
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["name"] == "updated_tag"
-
-
-def test_delete_tag_calls_repo(client):
-    """Test DELETE /tag/{tag_id} calls TagRepo.delete_tag with correct id"""
-    tag_id = uuid4()
-
-    with patch("depot_server.api2.tag.TagRepo.delete_tag", new_callable=AsyncMock) as mock_delete:
-        mock_delete.return_value = None
+    with patch(f"{LOGIC}.delete_tag", new_callable=AsyncMock, return_value=None) as delete_tag:
         response = client.delete(f"/tag/{tag_id}")
 
-        # Verify repo delete was called with correct tag_id
-        mock_delete.assert_called_once_with(tag_id)
-        assert response.status_code == 200
+    delete_tag.assert_awaited_once_with(tag_id)
+    assert response.status_code == 200
 
 
-def test_get_tag_response_normalizes_color(client):
-    """Test that Tag response model normalizes colors to lowercase"""
-    tag_id = uuid4()
-    mock_db_tag = MagicMock()
-    mock_db_tag.id = tag_id
-    mock_db_tag.name = "color_test"
-    mock_db_tag.description = "desc"
-    mock_db_tag.color = "#FF00FF"  # Uppercase hex
+@pytest.mark.parametrize("method,path", [("put", "/tag/{id}"), ("delete", "/tag/{id}")])
+def test_unknown_tag_error_maps_to_404(client: TestClient, method: str, path: str) -> None:
+    name = "update_tag" if method == "put" else "delete_tag"
+    with patch(f"{LOGIC}.{name}", new_callable=AsyncMock, side_effect=EntityNotFound("Tag not found")):
+        kwargs = {"json": {"name": "n", "description": "d", "color": "#000000"}} if method == "put" else {}
+        response = getattr(client, method)(path.format(id=uuid4()), **kwargs)
 
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
-        mock_get.return_value = mock_db_tag
-        response = client.get(f"/tag/{tag_id}")
-
-        assert response.status_code == 200
-        data = response.json()
-        # Response model should normalize to lowercase
-        assert data["color"] == "#ff00ff"
+    assert response.status_code == 404

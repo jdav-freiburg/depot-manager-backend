@@ -37,3 +37,5 @@
 | 29 | `POST /storage_location` now stores `is_subject_to_issuance` (was always saved as `false`); `PUT /storage_location/{id}` on a just-deleted location → `404` | no change needed; values sent on create are kept now | storage location form | info | Asset A, final review |
 | 30 | Removing an asset from an item it was never linked to: still `204`, asset untouched | none | asset admin UI | info | Asset A, final review |
 | 31 | Backend image (also the local / integration stack) runs the DB migration on every start and refuses to start if it fails; opt out with `DEPOT_MIGRATE_ON_START=false` | none | none | info | docker entrypoint |
+| 32 | v2 `PUT` / `DELETE` on a missing announcement, item group, tag or storage location → `404` with the usual "… not found" detail (was `500`) | treat like any other `404` | announcement / item group / tag / storage location edit forms | info | fix(logic) |
+| 33 | `PUT /item_group/{id}` with `parent` now works (was `500`); an unknown `parent` → `422` (same as on create) | parent can be changed and cleared on edit; handle `422` | item group form | info | fix(logic) |

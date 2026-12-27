@@ -1,4 +1,6 @@
 """Migration 0005 on tables that already hold rows."""
+from pathlib import Path
+
 import pytest
 from tortoise import Tortoise
 from tortoise.migrations.api.migrate import migrate
@@ -12,7 +14,7 @@ pytestmark = [
 ]
 
 
-async def test_existing_rows_get_defaults(tmp_path):
+async def test_existing_rows_get_defaults(tmp_path: Path) -> None:
     cfg = DbConfig(engine="sqlite", database=str(tmp_path / "db.sqlite")).to_tortoise_config()
     try:
         await migrate(config=cfg, target="depot.0004_item_group")
@@ -37,7 +39,7 @@ async def test_existing_rows_get_defaults(tmp_path):
         await Tortoise.close_connections()
 
 
-async def test_postgres_not_null_columns_have_default():
+async def test_postgres_not_null_columns_have_default() -> None:
     """PostgreSQL rejects ADD COLUMN ... NOT NULL without DEFAULT on a table with rows."""
     cfg = DbConfig(engine="postgresql", host="h", username="u", password="p",
                    database="d").to_tortoise_config()

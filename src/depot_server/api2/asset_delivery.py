@@ -4,11 +4,12 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, RedirectResponse, Response
 
-from depot_server.db2.models.asset.asset import Asset
-from depot_server.db2.models.asset.enums import PreviewStatus
+from depot_server.logic.assets.convert import AssetDelivery
 from depot_server.logic.assets.errors import AssetNotFound
 from depot_server.logic.assets.sniff import is_external
 from depot_server.logic.assets.storage import LocalStorage
+
+from .models.asset import PreviewStatus
 
 _IMMUTABLE = "private, max-age=31536000, immutable"
 _REVALIDATE = "private, no-cache"
@@ -46,7 +47,7 @@ def etag_matches(if_none_match: str | None, sha256: str) -> bool:
     return False
 
 
-def asset_response(request: Request, asset: Asset, storage: LocalStorage, download: bool,
+def asset_response(request: Request, asset: AssetDelivery, storage: LocalStorage, download: bool,
                    version: str | None) -> Response:
     if is_external(asset.uri):
         return RedirectResponse(asset.uri, status_code=302)
@@ -58,6 +59,8 @@ def asset_response(request: Request, asset: Asset, storage: LocalStorage, downlo
         raise AssetNotFound(str(asset.id))
 
     sha256 = asset.hash_
+    if sha256 is None:  # only external assets lack a hash, and those never reach this point
+        raise AssetNotFound(str(asset.id))
     headers = {
         "ETag": f'"{sha256}"',
         "Cache-Control": cache_control(version, sha256),
@@ -69,7 +72,7 @@ def asset_response(request: Request, asset: Asset, storage: LocalStorage, downlo
     return FileResponse(path, media_type=asset.mime_id, headers=headers)
 
 
-def preview_response(request: Request, asset: Asset, storage: LocalStorage, version: str | None) -> Response:
+def preview_response(request: Request, asset: AssetDelivery, storage: LocalStorage, version: str | None) -> Response:
     if asset.preview_status != PreviewStatus.READY or asset.preview_uri is None:
         raise AssetNotFound(str(asset.id))
     try:
@@ -80,6 +83,8 @@ def preview_response(request: Request, asset: Asset, storage: LocalStorage, vers
         raise AssetNotFound(str(asset.id))
 
     sha256 = asset.hash_
+    if sha256 is None:  # only external assets lack a hash, and those never reach this point
+        raise AssetNotFound(str(asset.id))
     etag = f'"{sha256}-preview"'
     headers = {"ETag": etag, "Cache-Control": cache_control(version, sha256)}
     # etag_matches compares against '"<value>"', so the preview tag is passed as the value.

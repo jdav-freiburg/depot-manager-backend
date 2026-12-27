@@ -1,7 +1,7 @@
+from pathlib import Path
 import subprocess
 import tarfile
 import zipfile
-from pathlib import Path
 
 import pytest
 
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.slow
-def test_wheel_excludes_devtools(tmp_path):
+def test_wheel_excludes_devtools(tmp_path: Path) -> None:
     subprocess.run(['uv', 'build', '--wheel', '-o', str(tmp_path)], cwd=ROOT, check=True)
     wheels = list(tmp_path.glob('*.whl'))
     assert len(wheels) == 1
@@ -19,7 +19,7 @@ def test_wheel_excludes_devtools(tmp_path):
 
 
 @pytest.mark.slow
-def test_sdist_excludes_devtools(tmp_path):
+def test_sdist_excludes_devtools(tmp_path: Path) -> None:
     subprocess.run(['uv', 'build', '--sdist', '-o', str(tmp_path)], cwd=ROOT, check=True)
     sdists = list(tmp_path.glob('*.tar.gz'))
     assert len(sdists) == 1

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from tortoise.expressions import Q
@@ -78,11 +78,11 @@ class AssetRepo(BaseRepo):
 
     @classmethod
     async def item_ids(cls, asset_id: UUID) -> list[UUID]:
-        return list(await Item.filter(assets__id=asset_id).values_list("id", flat=True))
+        return cast(list[UUID], await Item.filter(assets__id=asset_id).values_list("id", flat=True))
 
     @classmethod
     async def location_ids(cls, asset_id: UUID) -> list[UUID]:
-        return list(await StorageLocation.filter(map_asset_id=asset_id).values_list("id", flat=True))
+        return cast(list[UUID], await StorageLocation.filter(map_asset_id=asset_id).values_list("id", flat=True))
 
     @classmethod
     async def link_item(cls, asset: Asset, item: Item) -> None:
@@ -102,7 +102,7 @@ class AssetRepo(BaseRepo):
 
     @classmethod
     async def item_asset_ids(cls, item_id: UUID) -> list[UUID]:
-        return list(await Asset.filter(items__id=item_id).values_list("id", flat=True))
+        return cast(list[UUID], await Asset.filter(items__id=item_id).values_list("id", flat=True))
 
     # ---- queries -------------------------------------------------------
 

@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import httpx
 import pytest
 
@@ -11,8 +13,8 @@ UB = '00000000-0000-4000-8000-00000000000b'
 UZ = '00000000-0000-4000-8000-0000000000ff'
 
 
-def _user(uuid, **kw):
-    d = {
+def _user(uuid: object, **kw: object) -> dict[str, object]:
+    d: dict[str, object] = {
         'uuid': uuid,
         'name': f'Name {uuid}',
         'username': f'u{uuid}',
@@ -24,7 +26,7 @@ def _user(uuid, **kw):
     return d
 
 
-def _make(handler, **cfg_kw):
+def _make(handler: Callable[[httpx.Request], httpx.Response], **cfg_kw: object) -> AuthentikDirectory:
     cfg = AuthentikDirectoryConfig(
         base_url='https://auth.example.com/', token='secret-token', **cfg_kw
     )
@@ -32,7 +34,7 @@ def _make(handler, **cfg_kw):
     return AuthentikDirectory(cfg, http)
 
 
-def _pages_handler(calls):
+def _pages_handler(calls: list[httpx.Request]) -> Callable[[httpx.Request], httpx.Response]:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         assert request.headers['authorization'] == 'Bearer secret-token'
@@ -58,8 +60,8 @@ def _pages_handler(calls):
 
 
 @pytest.mark.asyncio
-async def test_list_users_follows_pagination():
-    calls = []
+async def test_list_users_follows_pagination() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     users = await d.list_users()
     assert [u.id for u in users] == [UA, UB]
@@ -69,8 +71,8 @@ async def test_list_users_follows_pagination():
 
 
 @pytest.mark.asyncio
-async def test_group_prefix_mapping():
-    def handler(request):
+async def test_group_prefix_mapping() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             json={
@@ -98,21 +100,21 @@ async def test_group_prefix_mapping():
 
 
 @pytest.mark.asyncio
-async def test_get_user_by_uuid():
-    calls = []
+async def test_get_user_by_uuid() -> None:
+    calls: list[httpx.Request] = []
     u = await _make(_pages_handler(calls)).get_user(UA)
     assert u is not None and u.id == UA
     assert calls[0].url.params['uuid'] == UA
 
 
 @pytest.mark.asyncio
-async def test_get_user_unknown_returns_none():
+async def test_get_user_unknown_returns_none() -> None:
     assert await _make(_pages_handler([])).get_user(UZ) is None
 
 
 @pytest.mark.asyncio
-async def test_results_cached():
-    calls = []
+async def test_results_cached() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     now = [0.0]
     d._clock = lambda: now[0]
@@ -127,8 +129,8 @@ async def test_results_cached():
 
 
 @pytest.mark.asyncio
-async def test_get_user_cached():
-    calls = []
+async def test_get_user_cached() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     await d.get_user(UA)
     await d.get_user(UA)
@@ -136,8 +138,8 @@ async def test_get_user_cached():
 
 
 @pytest.mark.asyncio
-async def test_http_error_raises_unavailable():
-    def boom(request):
+async def test_http_error_raises_unavailable() -> None:
+    def boom(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError('down')
 
     with pytest.raises(DirectoryUnavailable):
@@ -152,23 +154,23 @@ async def test_http_error_raises_unavailable():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('status', [401, 403])
-async def test_auth_error_message(status):
+async def test_auth_error_message(status: int) -> None:
     with pytest.raises(DirectoryUnavailable, match='check directory token') as ei:
         await _make(lambda r: httpx.Response(status)).list_users()
     assert 'secret-token' not in str(ei.value)
 
 
 @pytest.mark.asyncio
-async def test_get_user_non_uuid_returns_none_without_call():
-    calls = []
+async def test_get_user_non_uuid_returns_none_without_call() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     assert await d.get_user('not-a-uuid') is None
     assert len(calls) == 0
 
 
 @pytest.mark.asyncio
-async def test_get_user_miss_cached():
-    calls = []
+async def test_get_user_miss_cached() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     now = [0.0]
     d._clock = lambda: now[0]
@@ -181,8 +183,8 @@ async def test_get_user_miss_cached():
 
 
 @pytest.mark.asyncio
-async def test_malformed_entries_skipped_or_sanitised():
-    def handler(request):
+async def test_malformed_entries_skipped_or_sanitised() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             json={
@@ -204,8 +206,8 @@ async def test_malformed_entries_skipped_or_sanitised():
 
 
 @pytest.mark.asyncio
-async def test_groups_obj_non_list_ignored():
-    def handler(request):
+async def test_groups_obj_non_list_ignored() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             json={'pagination': {'next': 0}, 'results': [_user(UA, groups_obj=5)]},
@@ -216,8 +218,8 @@ async def test_groups_obj_non_list_ignored():
 
 
 @pytest.mark.asyncio
-async def test_get_user_uuid_normalised():
-    calls = []
+async def test_get_user_uuid_normalised() -> None:
+    calls: list[httpx.Request] = []
     d = _make(_pages_handler(calls))
     u = await d.get_user(UA.upper())
     assert u is not None and u.id == UA
@@ -225,7 +227,7 @@ async def test_get_user_uuid_normalised():
 
 
 @pytest.mark.asyncio
-async def test_misses_pruned():
+async def test_misses_pruned() -> None:
     d = _make(_pages_handler([]))
     now = [0.0]
     d._clock = lambda: now[0]
@@ -238,10 +240,10 @@ async def test_misses_pruned():
 
 
 @pytest.mark.asyncio
-async def test_miss_cleared_by_list_refresh():
+async def test_miss_cleared_by_list_refresh() -> None:
     present = [False]
 
-    def handler(request):
+    def handler(request: httpx.Request) -> httpx.Response:
         res = [_user(UA)] if present[0] else []
         return httpx.Response(200, json={'pagination': {'next': 0}, 'results': res})
 

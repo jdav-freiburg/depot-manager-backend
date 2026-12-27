@@ -31,7 +31,7 @@ async def dayly_cron(time_of_day: time, task: Callable[[], Awaitable]):
 
 async def task_send_reminder_mail():
     print("TASK: Send reminder mails")
-    user_cache: Dict[str, DirectoryUser] = {}
+    user_cache: dict[str, DirectoryUser] = {}
     send_mails = []
     if config.reservation_automatic_return:
         async for reservation in collections.reservation_collection.find({

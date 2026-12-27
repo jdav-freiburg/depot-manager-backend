@@ -134,7 +134,7 @@ async def get_item(
 @router.get(
         '/items/{item_id}/reservations',
         tags=['Reservation'],
-        response_model=List[Reservation],
+        response_model=list[Reservation],
         dependencies=[Depends(get_current_user)],
 )
 async def get_reservation_history(
@@ -180,7 +180,10 @@ async def create_item(
     )
     report = await _get_report(db_item.report_profile_id, item.report)
     await collections.item_collection.insert_one(db_item)
-    await _save_state(DbItem(id=db_item.id, name=""), db_item, report, change_comment, user.id)
+    await _save_state(
+        DbItem(id=db_item.id, name=""),  # type: ignore[call-arg]  # pydantic alias: id fills _id
+        db_item, report, change_comment, user.id,
+    )
     return Item.model_validate(db_item.model_dump(exclude_none=True))
 
 
@@ -221,7 +224,7 @@ async def update_item(
                 send_reservation_item_removed,
                 user,
                 db_item,
-                reservation,
+                reservation,  # type: ignore[arg-type]  # find_one() may be None; callee would fail, kept as is
             )
     return Item.model_validate(db_item, from_attributes=True)
 

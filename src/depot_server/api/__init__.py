@@ -23,6 +23,7 @@ from depot_server.api2.storage_location import router as storage_location_router
 from depot_server.api2.tag import router as tags_router
 from depot_server.auth.directory import is_user_directory_overridden
 from depot_server.config import config
+from depot_server.config.config import AssetsConfig, Config
 from depot_server.logic.assets.catalog import seed_asset_catalog
 from depot_server.mail.return_reservation_mail import startup as mail_cron_startup, shutdown as mail_cron_shutdown
 from depot_server.version import version
@@ -51,7 +52,7 @@ router.include_router(item_group_router, prefix=v2_prefix)
 router.include_router(me_router, prefix=v2_prefix)
 router.include_router(asset_router, prefix=v2_prefix)
 
-def check_startup_config(cfg) -> None:
+def check_startup_config(cfg: Config) -> None:
     if cfg.debug:
         logger.warning("Server is running in debug mode, don't use this in production!")
     if cfg.directory.type == 'memory' and not is_user_directory_overridden():
@@ -65,7 +66,7 @@ def check_startup_config(cfg) -> None:
 _SEED_DB_ERRORS = (OperationalError, DBConnectionError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError)
 
 
-async def seed_assets(cfg) -> None:
+async def seed_assets(cfg: AssetsConfig) -> None:
     """Seed the asset catalog; a database error must not take down the rest of the backend (incl. v1)."""
     try:
         await seed_asset_catalog(cfg)

@@ -20,4 +20,4 @@ class AssetType(Model):
     name = fields.CharField(max_length=255, unique=True)
     description = fields.TextField()
     default_visibility = fields.CharEnumField(Visibility, default=Visibility.MEMBER, db_default=Visibility.MEMBER,
-                                               max_length=20)
+                                              max_length=20)

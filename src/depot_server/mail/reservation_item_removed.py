@@ -9,7 +9,7 @@ from depot_server.mail.mailer import mailer
 logger = logging.getLogger(__name__)
 
 
-async def send_reservation_item_removed(sender: CurrentUser, item: DbItem, reservation: DbReservation):
+async def send_reservation_item_removed(sender: CurrentUser, item: DbItem, reservation: DbReservation) -> None:
     try:
         target_user = await get_user_directory().get_user(reservation.user_id)
     except DirectoryUnavailable as exc:

@@ -9,13 +9,13 @@ from depot_server.logic.assets import preview_hook
 pytestmark = pytest.mark.asyncio
 
 
-async def test_schedule_preview_sends_task_with_bounded_connection(monkeypatch):
+async def test_schedule_preview_sends_task_with_bounded_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     from depot_server.worker import app
 
     conn_kwargs: list[dict] = []
     calls: list[tuple[str, dict]] = []
 
-    def fake_conn(*args, **kw):
+    def fake_conn(*args: object, **kw: object) -> contextlib.AbstractContextManager[str]:
         conn_kwargs.append(kw)
         return contextlib.nullcontext("conn")
 
@@ -30,7 +30,7 @@ async def test_schedule_preview_sends_task_with_bounded_connection(monkeypatch):
                       {"args": [str(asset_id), sha], "connection": "conn", "retry": False})]
 
 
-async def test_schedule_preview_runs_off_the_event_loop(monkeypatch):
+async def test_schedule_preview_runs_off_the_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     import threading
 
     from depot_server.worker import app
@@ -43,10 +43,11 @@ async def test_schedule_preview_runs_off_the_event_loop(monkeypatch):
     assert threads and threads[0] != threading.get_ident()
 
 
-async def test_schedule_preview_broker_down_is_logged_not_raised(monkeypatch, caplog):
+async def test_schedule_preview_broker_down_is_logged_not_raised(monkeypatch: pytest.MonkeyPatch,
+                                                                 caplog: pytest.LogCaptureFixture) -> None:
     from depot_server.worker import app
 
-    def broker_down(name, **kw):
+    def broker_down(name: str, **kw: object) -> None:
         raise ConnectionError("redis unreachable")
 
     monkeypatch.setattr(app, "send_task", broker_down)

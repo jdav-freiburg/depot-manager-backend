@@ -1,13 +1,27 @@
-import pytest
+from collections.abc import Iterator
+from typing import Protocol
+from unittest.mock import AsyncMock, _Call
+
 from fastapi import FastAPI
+import pytest
 
 from depot_server.auth import CurrentUser
 from depot_server.auth.dependencies import get_current_user
 from depot_server.auth.permissions import resolve_permissions
 
 
+class AsUser(Protocol):
+    def __call__(self, app: FastAPI, *roles: str, id: str = ..., teams: tuple[str, ...] = ...) -> CurrentUser: ...
+
+
+def awaited(mock: AsyncMock) -> _Call:
+    """The arguments of the last await of `mock` (fails if it was never awaited)."""
+    assert mock.await_args is not None, "mock was never awaited"
+    return mock.await_args
+
+
 @pytest.fixture
-def as_user():
+def as_user() -> Iterator[AsUser]:
     """Authenticate requests to ``app`` as a user with the given roles (overrides get_current_user)."""
     apps: list[FastAPI] = []
 

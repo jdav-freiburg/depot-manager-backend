@@ -1,4 +1,4 @@
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -6,12 +6,12 @@ from pydantic import BaseModel
 class DirectoryUser(BaseModel):
     id: str
     name: str
-    email: Optional[str]
+    email: str | None
     locale: str = 'en_us'
     roles: tuple[str, ...] = ()
     teams: tuple[str, ...] = ()
-    picture: Optional[str] = None
-    phone_number: Optional[str] = None
+    picture: str | None = None
+    phone_number: str | None = None
 
 
 class DirectoryUnavailable(Exception):

@@ -18,7 +18,7 @@ _MAX_PAGES = 1000
 
 
 class AuthentikDirectory:
-    def __init__(self, cfg: AuthentikDirectoryConfig, http: httpx.AsyncClient):
+    def __init__(self, cfg: AuthentikDirectoryConfig, http: httpx.AsyncClient) -> None:
         self._cfg = cfg
         self._http = http
         self._url = cfg.base_url.rstrip('/') + '/api/v3/core/users/'
@@ -30,7 +30,7 @@ class AuthentikDirectory:
     def _fresh(self, at: float) -> bool:
         return self._clock() - at < self._cfg.cache_seconds
 
-    async def _fetch_page(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def _fetch_page(self, params: dict[str, Any]) -> dict[str, Any]:  # Any: query params / JSON response
         try:
             resp = await self._http.get(
                 self._url,
@@ -77,7 +77,7 @@ class AuthentikDirectory:
             page = nxt
         raise DirectoryUnavailable('Authentik pagination did not terminate')
 
-    def _map(self, entry: Any) -> DirectoryUser | None:
+    def _map(self, entry: object) -> DirectoryUser | None:
         if (
             not isinstance(entry, dict)
             or not isinstance(entry.get('uuid'), str)
@@ -96,9 +96,10 @@ class AuthentikDirectory:
             if not isinstance(name, str):
                 continue
             if name.startswith(self._cfg.role_group_prefix):
-                roles.append(name[len(self._cfg.role_group_prefix) :])
+                roles.append(name[len(self._cfg.role_group_prefix):])
             elif name.startswith(self._cfg.team_group_prefix):
-                teams.append(name[len(self._cfg.team_group_prefix) :])
+                teams.append(name[len(self._cfg.team_group_prefix):])
+
         def text(key: str) -> str | None:
             v = entry.get(key)
             return v if isinstance(v, str) and v else None

@@ -1,3 +1,6 @@
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -15,25 +18,29 @@ from depot_server.logic.assets.service import AssetService
 from depot_server.logic.assets.storage import LocalStorage
 
 
+# Factory fixture: keyword overrides apply to the created Item
+MakeItem = Callable[..., Awaitable[Item]]
+
+
 @pytest.fixture
-def assets_cfg(tmp_path) -> AssetsConfig:
+def assets_cfg(tmp_path: Path) -> AssetsConfig:
     """Packaged asset catalog (from config.yaml) with storage under tmp_path."""
     return config.assets.model_copy(update={"storage_path": str(tmp_path)})
 
 
 @pytest_asyncio.fixture
-async def seeded(tortoise_db, assets_cfg):
+async def seeded(tortoise_db: None, assets_cfg: AssetsConfig) -> AssetsConfig:
     await seed_asset_catalog(assets_cfg)
     return assets_cfg
 
 
 @pytest_asyncio.fixture
-async def make_item(tortoise_db):
+async def make_item(tortoise_db: None) -> MakeItem:
     """Factory: creates an ItemGroup and an Item in it; keyword overrides apply to the Item."""
-    async def _make_item(**overrides) -> Item:
+    async def _make_item(**overrides: Any) -> Item:
         group = await ItemGroup.create(id=uuid4(), name="group", description="d",
                                        psa_category=PsaCategory.NONE)
-        values = {
+        values: dict[str, Any] = {
             "id": uuid4(),
             "group": group,
             "external_id": f"ext-{uuid4()}",
@@ -49,15 +56,15 @@ async def make_item(tortoise_db):
 
 
 @pytest.fixture
-def manager():
+def manager() -> CurrentUser:
     return CurrentUser(id="u1", permissions=resolve_permissions(["manager"]))
 
 
 @pytest.fixture
-def member():
+def member() -> CurrentUser:
     return CurrentUser(id="u2", permissions=resolve_permissions([]))
 
 
 @pytest_asyncio.fixture
-async def service(seeded, assets_cfg):
+async def service(seeded: AssetsConfig, assets_cfg: AssetsConfig) -> AssetService:
     return AssetService(LocalStorage(assets_cfg.storage_path), assets_cfg)

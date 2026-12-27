@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -14,16 +14,16 @@ def _str_list_claim(claims: Mapping[str, Any], name: str) -> tuple[str, ...]:
     return tuple(item for item in value if isinstance(item, str))
 
 
-def _opt_str(value: Any) -> Optional[str]:
+def _opt_str(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
 class CurrentUser(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
 
     id: str
-    name: Optional[str] = None
-    email: Optional[str] = None
+    name: str | None = None
+    email: str | None = None
     roles: tuple[str, ...] = ()
     teams: tuple[str, ...] = ()
     permissions: frozenset[Permission] = frozenset()

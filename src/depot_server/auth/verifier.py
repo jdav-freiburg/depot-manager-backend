@@ -17,7 +17,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 from authlib.jose import JsonWebKey, JsonWebToken
@@ -38,7 +38,7 @@ ALLOWED_ALGS: tuple[str, ...] = (
 )
 
 # alg → (required kty, required crv or None)
-_ALG_KEY_REQUIREMENTS: dict[str, tuple[str, Optional[str]]] = {
+_ALG_KEY_REQUIREMENTS: dict[str, tuple[str, str | None]] = {
     "RS256": ("RSA", None),
     "RS384": ("RSA", None),
     "RS512": ("RSA", None),
@@ -66,7 +66,7 @@ def _b64url_decode(segment: str) -> bytes:
     return base64.urlsafe_b64decode(padded.encode("ascii"))
 
 
-def _parse_header(token: Any) -> dict[str, Any]:
+def _parse_header(token: object) -> dict[str, Any]:
     if not isinstance(token, str) or not token or len(token) > _MAX_TOKEN_LENGTH:
         raise InvalidToken("malformed token")
     parts = token.split(".")
@@ -87,7 +87,7 @@ def _parse_header(token: Any) -> dict[str, Any]:
     return header
 
 
-def _parse_key_set(jwks: Any) -> list[Key]:
+def _parse_key_set(jwks: object) -> list[Key]:
     if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list):
         raise IdpUnavailable("JWKS document is malformed")
     keys: list[Key] = []
@@ -146,14 +146,14 @@ class TokenVerifier:
         self._lock = asyncio.Lock()
         self._clock: Callable[[], float] = time.monotonic
 
-        self._issuer: Optional[str] = None
-        self._jwks_uri: Optional[str] = None
+        self._issuer: str | None = None
+        self._jwks_uri: str | None = None
         self._keys: list[Key] = []
-        self._fetched_at: Optional[float] = None
-        self._last_kid_refetch: Optional[float] = None
-        self._last_refresh_failure: Optional[float] = None
+        self._fetched_at: float | None = None
+        self._last_kid_refetch: float | None = None
+        self._last_refresh_failure: float | None = None
 
-    async def verify(self, token: str) -> dict[str, Any]:
+    async def verify(self, token: str) -> dict[str, Any]:  # Any: JWT claims are arbitrary JSON
         """Return the validated claims of ``token``.
 
         :raise InvalidToken: token not acceptable
@@ -161,7 +161,7 @@ class TokenVerifier:
         """
         header = _parse_header(token)
         alg: str = header["alg"]
-        kid: Optional[str] = header.get("kid")
+        kid: str | None = header.get("kid")
 
         await self._ensure_fresh()
         key = self._select_key(kid)
@@ -189,7 +189,7 @@ class TokenVerifier:
             raise InvalidToken("invalid sub")
         return dict(claims)
 
-    def _select_key(self, kid: Optional[str]) -> Optional[Key]:
+    def _select_key(self, kid: str | None) -> Key | None:
         if kid is None:
             # No kid: only unambiguous with exactly one key; never triggers a refetch.
             return self._keys[0] if len(self._keys) == 1 else None
@@ -276,7 +276,7 @@ class TokenVerifier:
             logger.info("Unknown kid %r, refetching JWKS", kid)
             self._keys = _parse_key_set(await self._get_json(self._jwks_uri))
 
-    async def _get_json(self, url: str) -> Any:
+    async def _get_json(self, url: str) -> Any:  # Any: parsed JSON, validated by the caller
         try:
             response = await self._http.get(url)
             response.raise_for_status()

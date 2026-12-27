@@ -1,10 +1,10 @@
-from typing import Iterable
+from collections.abc import Iterable
 
 from .base import DirectoryUser
 
 
 class InMemoryDirectory:
-    def __init__(self, users: Iterable[DirectoryUser] = ()):
+    def __init__(self, users: Iterable[DirectoryUser] = ()) -> None:
         self._users: dict[str, DirectoryUser] = {u.id: u for u in users}
 
     async def get_user(self, user_id: str) -> DirectoryUser | None:

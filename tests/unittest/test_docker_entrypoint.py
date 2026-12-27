@@ -1,6 +1,7 @@
+from collections.abc import Sequence
 import os
-import subprocess
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -13,7 +14,8 @@ def _write_exe(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def _run(tmp_path, *, flag=None, stub_exit=0, cmd_args=()):
+def _run(tmp_path: Path, *, flag: str | None = None, stub_exit: int = 0,
+         cmd_args: Sequence[str] = ()) -> tuple[subprocess.CompletedProcess[str], Path, Path, Path]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "tortoise.log"
@@ -43,21 +45,21 @@ def _run(tmp_path, *, flag=None, stub_exit=0, cmd_args=()):
     return result, log, marker, args_file
 
 
-def test_migrates_then_execs_command(tmp_path):
+def test_migrates_then_execs_command(tmp_path: Path) -> None:
     result, log, marker, _ = _run(tmp_path)
     assert result.returncode == 0
     assert log.read_text().strip() == EXPECTED_ARGS
     assert marker.exists()
 
 
-def test_migration_failure_stops_start(tmp_path):
+def test_migration_failure_stops_start(tmp_path: Path) -> None:
     result, _, marker, _ = _run(tmp_path, stub_exit=3)
     assert result.returncode == 3
     assert not marker.exists()
     assert "migration" in result.stderr.lower()
 
 
-def test_flag_false_skips_migration(tmp_path):
+def test_flag_false_skips_migration(tmp_path: Path) -> None:
     result, log, marker, _ = _run(tmp_path, flag="false")
     assert result.returncode == 0
     assert not log.exists()
@@ -65,14 +67,14 @@ def test_flag_false_skips_migration(tmp_path):
 
 
 @pytest.mark.parametrize("value", ["False", "0", ""])
-def test_flag_other_values_still_migrate(tmp_path, value):
+def test_flag_other_values_still_migrate(tmp_path: Path, value: str) -> None:
     result, log, marker, _ = _run(tmp_path, flag=value)
     assert result.returncode == 0
     assert log.read_text().strip() == EXPECTED_ARGS
     assert marker.exists()
 
 
-def test_exec_passes_arguments_verbatim(tmp_path):
+def test_exec_passes_arguments_verbatim(tmp_path: Path) -> None:
     result, _, _, args_file = _run(tmp_path, cmd_args=["a b", "c"])
     assert result.returncode == 0
     assert args_file.read_text().splitlines() == ["a b", "c"]

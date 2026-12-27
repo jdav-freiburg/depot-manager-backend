@@ -1,4 +1,3 @@
-from typing import Optional
 
 import httpx
 
@@ -17,7 +16,7 @@ __all__ = [
     'set_user_directory',
 ]
 
-_directory: Optional[UserDirectory] = None
+_directory: UserDirectory | None = None
 _overridden: bool = False
 
 
@@ -35,7 +34,7 @@ def get_user_directory() -> UserDirectory:
     return _directory
 
 
-def set_user_directory(directory: Optional[UserDirectory]) -> None:
+def set_user_directory(directory: UserDirectory | None) -> None:
     global _directory, _overridden
     _directory = directory
     _overridden = directory is not None

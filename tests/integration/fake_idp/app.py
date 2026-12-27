@@ -2,8 +2,8 @@
 
 import os
 import time
+from typing import Any
 import uuid as uuidlib
-from typing import Any, Optional
 
 from authlib.jose import JsonWebKey, jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -36,14 +36,14 @@ class TokenRequest(BaseModel):
     roles: list[str] = []
     teams: list[str] = []
     aud: str = "depot-it"
-    iss: Optional[str] = None
+    iss: str | None = None
     exp_in: int = 3600
     extra: dict[str, Any] = {}
     sign_with_unknown_key: bool = False
 
 
 @app.get("/.well-known/openid-configuration")
-def discovery():
+def discovery() -> dict[str, object]:
     return {
         "issuer": ISSUER,
         "jwks_uri": f"{ISSUER}/jwks",
@@ -52,12 +52,12 @@ def discovery():
 
 
 @app.get("/jwks")
-def jwks():
+def jwks() -> dict[str, object]:
     return {"keys": [_public]}
 
 
 @app.post("/test/token")
-def token(req: TokenRequest):
+def token(req: TokenRequest) -> dict[str, str]:
     now = int(time.time())
     claims = {
         "sub": req.sub,
@@ -75,18 +75,18 @@ def token(req: TokenRequest):
 
 
 class UserRequest(BaseModel):
-    uuid: Optional[str] = None
+    uuid: str | None = None
     name: str = "IT User"
-    username: Optional[str] = None
-    email: Optional[str] = None
-    locale: Optional[str] = None
+    username: str | None = None
+    email: str | None = None
+    locale: str | None = None
     roles: list[str] = []
     teams: list[str] = []
     is_active: bool = True
 
 
 @app.post("/test/users")
-def register_user(req: UserRequest):
+def register_user(req: UserRequest) -> dict[str, Any]:
     """Register a user served by the fake Authentik users API."""
     uid = req.uuid or str(uuidlib.uuid4())
     groups = [ROLE_PREFIX + r for r in req.roles] + [TEAM_PREFIX + t for t in req.teams]
@@ -104,12 +104,12 @@ def register_user(req: UserRequest):
 
 
 @app.delete("/test/users")
-def reset_users():
+def reset_users() -> dict[str, Any]:
     _users.clear()
     return {}
 
 
-def _require_directory_token(authorization: Optional[str] = Header(default=None)) -> None:
+def _require_directory_token(authorization: str | None = Header(default=None)) -> None:
     if authorization != f"Bearer {DIRECTORY_TOKEN}":
         raise HTTPException(status_code=401, detail="Invalid token")
 
@@ -118,9 +118,9 @@ def _require_directory_token(authorization: Optional[str] = Header(default=None)
 def list_users(
     page: int = 1,
     page_size: int = PAGE_SIZE,
-    uuid: Optional[str] = None,
-    is_active: Optional[bool] = None,
-):
+    uuid: str | None = None,
+    is_active: bool | None = None,
+) -> dict[str, Any]:
     users = [
         u
         for u in _users.values()
@@ -138,5 +138,5 @@ def list_users(
             "start_index": start + 1 if users else 0,
             "end_index": min(start + page_size, len(users)),
         },
-        "results": users[start : start + page_size],
+        "results": users[start:start + page_size],
     }

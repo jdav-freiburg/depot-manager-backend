@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from tortoise import fields
 from tortoise.models import Model
 
@@ -14,11 +16,15 @@ class Asset(Model):
 
     # RESTRICT -> When trying to delete the mimetype of this Asset, it won't be allowed. Deleting the mimetype
     # will only be possible when no asset uses it. Null for external (link) assets.
-    mime = fields.ForeignKeyField(to=AllowedMimeType, on_delete=fields.RESTRICT, null=True,
-                                  description="The mime type of the asset", related_name="assets")
+    mime: fields.ForeignKeyNullableRelation[AllowedMimeType] = fields.ForeignKeyField(
+        to=AllowedMimeType, on_delete=fields.RESTRICT, null=True,
+        description="The mime type of the asset", related_name="assets")
+    mime_id: str | None
 
-    asset_type = fields.ForeignKeyField(to=AssetType, on_delete=fields.RESTRICT, null=False,
-                                        description="The type of the asset", related_name="assets")
+    asset_type: fields.ForeignKeyRelation[AssetType] = fields.ForeignKeyField(
+        to=AssetType, on_delete=fields.RESTRICT, null=False,
+        description="The type of the asset", related_name="assets")
+    asset_type_id: UUID
 
     visibility = fields.CharEnumField(Visibility, default=Visibility.MEMBER, db_default=Visibility.MEMBER,
                                       max_length=20,

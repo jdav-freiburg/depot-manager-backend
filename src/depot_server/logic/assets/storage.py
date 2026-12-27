@@ -20,7 +20,7 @@ class TempFile:
 
 
 class LocalStorage:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path | str) -> None:
         self.root = Path(root)
 
     @property

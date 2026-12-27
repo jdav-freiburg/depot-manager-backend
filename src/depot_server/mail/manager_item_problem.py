@@ -21,17 +21,18 @@ class ProblemItem:
 
 
 async def send_manager_item_problem(
-        sender: CurrentUser, items: List[ProblemItem], comment: Optional[str], reservation: Optional[DbReservation]
-):
+        sender: CurrentUser, items: list[ProblemItem], comment: str | None, reservation: DbReservation | None
+) -> None:
     try:
         users = await get_user_directory().list_users()
     except DirectoryUnavailable as exc:
         logger.warning("User directory unavailable, not sending item problem mail: %s", exc)
         return
     granting = roles_granting(Permission.NOTIFY_ITEM_PROBLEM)
-    managers = [u for u in users if set(u.roles) & granting and u.email]
 
-    for manager in managers:
+    for manager in users:
+        if not (set(manager.roles) & granting and manager.email):
+            continue
         try:
             await mailer.async_send_mail(
                 manager.locale,
