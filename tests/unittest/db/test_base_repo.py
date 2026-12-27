@@ -8,7 +8,7 @@ from depot_server.db2.repository.item.repo_tag import TagRepo
 
 
 @pytest.mark.asyncio
-async def test_base_save_and_get(tortoise_db):
+async def test_base_save_and_get(tortoise_db: None) -> None:
     # create via classmethod create
     tag = await TagRepo.create(name="base1", description="d", color="#abcdef")
     assert isinstance(tag, TagModel)
@@ -25,6 +25,6 @@ async def test_base_save_and_get(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_delete_by_id_raises_when_missing(tortoise_db):
+async def test_delete_by_id_raises_when_missing(tortoise_db: None) -> None:
     with pytest.raises(ItemNotFound):
         await TagRepo.delete_by_id(uuid4())

@@ -1,6 +1,7 @@
 from pathlib import Path
 
-import yaml
+import pytest
+import yaml  # type: ignore[import-untyped]  # no stubs installed (types-PyYAML is not a dependency)
 
 from depot_server.config.base import load_config
 from depot_server.config.config import Config
@@ -14,7 +15,7 @@ def _compose() -> dict:
     return yaml.safe_load(COMPOSE.read_text())
 
 
-def test_compose_env_yields_valid_config(monkeypatch):
+def test_compose_env_yields_valid_config(monkeypatch: pytest.MonkeyPatch) -> None:
     env = _compose()["services"]["backend"]["environment"]
     for key, value in env.items():
         monkeypatch.setenv(key, str(value))
@@ -29,7 +30,7 @@ def test_compose_env_yields_valid_config(monkeypatch):
     assert config.oauth2.client_id == "depot-it"
 
 
-def test_compose_has_no_auth_bypass():
+def test_compose_has_no_auth_bypass() -> None:
     for name, service in _compose()["services"].items():
         env = service.get("environment") or {}
         if isinstance(env, list):

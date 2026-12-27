@@ -1,3 +1,4 @@
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -16,7 +17,7 @@ from depot_server.db2.repository.report.repo_report_profile import ReportProfile
 
 
 @pytest_asyncio.fixture(scope="function")
-async def test_data(tortoise_db):
+async def test_data(tortoise_db: None) -> dict[str, Any]:
     """Create test data for item creation"""
     group = await ItemGroupRepo.create(
         name="Test Group",
@@ -64,7 +65,7 @@ async def test_data(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_save_without_audit_info_raises_error(test_data):
+async def test_save_without_audit_info_raises_error(test_data: dict[str, Any]) -> None:
     """Test that changes can't be made without providing an AuditInfo object"""
     # Create an item
     item = await ItemRepo.create(
@@ -91,7 +92,7 @@ async def test_save_without_audit_info_raises_error(test_data):
 
 
 @pytest.mark.asyncio
-async def test_single_field_change_recorded_in_changelog(test_data):
+async def test_single_field_change_recorded_in_changelog(test_data: dict[str, Any]) -> None:
     """Test that a single field change is recorded in the Changelog"""
     # Create an item
     item = await ItemRepo.create(
@@ -127,7 +128,7 @@ async def test_single_field_change_recorded_in_changelog(test_data):
 
 
 @pytest.mark.asyncio
-async def test_multiple_field_changes_recorded_in_changelog(test_data):
+async def test_multiple_field_changes_recorded_in_changelog(test_data: dict[str, Any]) -> None:
     """Test that multiple field changes are all recorded in the Changelog"""
     # Create an item
     item = await ItemRepo.create(
@@ -166,12 +167,12 @@ async def test_multiple_field_changes_recorded_in_changelog(test_data):
     assert changelog.new["description"] == "Modified description"
     assert changelog.old["manufacturer"] == "Test Manufacturer"
     assert changelog.new["manufacturer"] == "New Manufacturer"
-    assert changelog.old["lendable"] == True
-    assert changelog.new["lendable"] == False
+    assert changelog.old["lendable"] is True
+    assert changelog.new["lendable"] is False
 
 
 @pytest.mark.asyncio
-async def test_foreign_key_change_recorded_in_changelog(test_data):
+async def test_foreign_key_change_recorded_in_changelog(test_data: dict[str, Any]) -> None:
     """Test that foreign key changes are recorded in the Changelog"""
     # Create an item
     item = await ItemRepo.create(
@@ -208,7 +209,7 @@ async def test_foreign_key_change_recorded_in_changelog(test_data):
 
 
 @pytest.mark.asyncio
-async def test_no_changelog_created_when_no_changes(test_data):
+async def test_no_changelog_created_when_no_changes(test_data: dict[str, Any]) -> None:
     """Test that no Changelog entry is created when there are no changes"""
     # Create an item
     item = await ItemRepo.create(
@@ -239,7 +240,7 @@ async def test_no_changelog_created_when_no_changes(test_data):
 
 
 @pytest.mark.asyncio
-async def test_transaction_rollback_on_error(test_data):
+async def test_transaction_rollback_on_error(test_data: dict[str, Any]) -> None:
     """Test that if something fails, the transaction is rolled back, meaning no data is changed accidentally"""
     # Create an item
     item = await ItemRepo.create(
@@ -270,7 +271,7 @@ async def test_transaction_rollback_on_error(test_data):
     # For this test, we'll monkey-patch the save to simulate a failure
     original_save = item.save
 
-    async def failing_save():
+    async def failing_save() -> None:
         await original_save()
         raise RuntimeError("Simulated database error during save")
 
@@ -292,7 +293,7 @@ async def test_transaction_rollback_on_error(test_data):
 
 
 @pytest.mark.asyncio
-async def test_audit_info_with_empty_comment(test_data):
+async def test_audit_info_with_empty_comment(test_data: dict[str, Any]) -> None:
     """Test that AuditInfo can have an empty comment"""
     # Create an item
     item = await ItemRepo.create(
@@ -327,7 +328,7 @@ async def test_audit_info_with_empty_comment(test_data):
 
 
 @pytest.mark.asyncio
-async def test_changelog_entry_has_correct_type_and_timestamp(test_data):
+async def test_changelog_entry_has_correct_type_and_timestamp(test_data: dict[str, Any]) -> None:
     """Test that Changelog entries record the correct model type and timestamp"""
     # Create an item
     item = await ItemRepo.create(

@@ -1,12 +1,12 @@
 """Access to the mails caught by Mailpit (https://mailpit.axllent.org/docs/api-v1/)."""
 import time
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
 
 class Mailbox:
-    def __init__(self, base_url: str):
+    def __init__(self, base_url: str) -> None:
         self._client = httpx.Client(base_url=f"{base_url}/api/v1", timeout=10)
 
     def close(self) -> None:
@@ -30,8 +30,8 @@ class Mailbox:
 
     def wait_for(
             self,
-            to: Optional[str] = None,
-            subject: Optional[str] = None,
+            to: str | None = None,
+            subject: str | None = None,
             timeout: float = 10,
     ) -> dict[str, Any]:
         """Wait until a mail matching all given filters arrives and return it in full.

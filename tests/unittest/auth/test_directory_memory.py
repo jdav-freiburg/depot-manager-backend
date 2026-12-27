@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 
 from depot_server.auth.directory import (
@@ -9,7 +11,7 @@ from depot_server.auth.directory.memory import InMemoryDirectory
 
 
 @pytest.fixture(autouse=True)
-def reset_directory():
+def reset_directory() -> Iterator[None]:
     set_user_directory(None)
     yield
     set_user_directory(None)
@@ -20,14 +22,14 @@ def _user(id: str) -> DirectoryUser:
 
 
 @pytest.mark.asyncio
-async def test_memory_get_user_found_and_missing():
+async def test_memory_get_user_found_and_missing() -> None:
     d = InMemoryDirectory([_user("a")])
     assert (await d.get_user("a")).name == "User a"
     assert await d.get_user("nope") is None
 
 
 @pytest.mark.asyncio
-async def test_memory_list_users():
+async def test_memory_list_users() -> None:
     d = InMemoryDirectory([_user("a"), _user("b")])
     users = await d.list_users()
     assert {u.id for u in users} == {"a", "b"}
@@ -36,7 +38,7 @@ async def test_memory_list_users():
 
 
 @pytest.mark.asyncio
-async def test_set_user_directory_overrides_and_resets():
+async def test_set_user_directory_overrides_and_resets() -> None:
     custom = InMemoryDirectory([_user("x")])
     set_user_directory(custom)
     assert get_user_directory() is custom

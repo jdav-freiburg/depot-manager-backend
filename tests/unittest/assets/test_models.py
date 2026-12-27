@@ -1,13 +1,14 @@
-import pytest
 from datetime import datetime, timezone
 from uuid import uuid4
+
+import pytest
 
 from depot_server.db2.models import Asset, AssetType
 from depot_server.db2.models.asset.enums import PreviewStatus, Visibility
 
 
 @pytest.mark.asyncio
-async def test_external_asset_needs_no_hash_or_mime(tortoise_db):
+async def test_external_asset_needs_no_hash_or_mime(tortoise_db: None) -> None:
     t = await AssetType.create(id=uuid4(), name="t", description="d")
     now = datetime.now(timezone.utc)
     a = await Asset.create(id=uuid4(), asset_type=t, created_by="u1", created_at=now,
@@ -17,7 +18,7 @@ async def test_external_asset_needs_no_hash_or_mime(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_asset_defaults(tortoise_db):
+async def test_asset_defaults(tortoise_db: None) -> None:
     t = await AssetType.create(id=uuid4(), name="t", description="d")
     now = datetime.now(timezone.utc)
     a = await Asset.create(id=uuid4(), asset_type=t, created_by="u1", created_at=now,

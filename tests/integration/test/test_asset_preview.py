@@ -2,6 +2,7 @@
 import io
 import time
 
+import httpx
 from PIL import Image
 
 
@@ -11,7 +12,7 @@ def _png() -> bytes:
     return buf.getvalue()
 
 
-def test_image_upload_gets_preview(api):
+def test_image_upload_gets_preview(api: httpx.Client) -> None:
     resp = api.post(
         "/asset",
         files={"file": ("pic.png", _png(), "image/png")},

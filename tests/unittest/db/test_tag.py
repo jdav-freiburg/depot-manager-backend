@@ -8,7 +8,7 @@ from depot_server.db2.repository.item.repo_tag import TagRepo
 
 
 @pytest.mark.asyncio
-async def test_tag_crud_operations(tortoise_db):
+async def test_tag_crud_operations(tortoise_db: None) -> None:
     repo = TagRepo()
 
     # Create without explicit id - should auto-generate
@@ -16,7 +16,6 @@ async def test_tag_crud_operations(tortoise_db):
     assert isinstance(tag, TagModel)
     assert tag.name == "t1"
     assert tag.id is not None  # UUID was auto-generated
-    original_id = tag.id
 
     # Get by id
     fetched = await repo.get_tag_by_id(tag.id)
@@ -45,7 +44,7 @@ async def test_tag_crud_operations(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_uuid_auto_generated_on_create(tortoise_db):
+async def test_uuid_auto_generated_on_create(tortoise_db: None) -> None:
     repo = TagRepo()
 
     # Create tag without providing id
@@ -60,12 +59,11 @@ async def test_uuid_auto_generated_on_create(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_uuid_cannot_change_on_update(tortoise_db):
+async def test_uuid_cannot_change_on_update(tortoise_db: None) -> None:
     repo = TagRepo()
 
     # Create tag
     tag = await repo.create_tag(name="immutable_id", description="test", color="#123456")
-    original_id = tag.id
 
     # Try to update the id - should raise ValueError
     new_id = uuid4()
@@ -74,7 +72,7 @@ async def test_uuid_cannot_change_on_update(tortoise_db):
 
 
 @pytest.mark.asyncio
-async def test_delete_nonexistent_raises(tortoise_db):
+async def test_delete_nonexistent_raises(tortoise_db: None) -> None:
     # delete non existing should raise ItemNotFound
     with pytest.raises(ItemNotFound):
         await TagRepo.delete_by_id(uuid4())

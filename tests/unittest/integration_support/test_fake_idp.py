@@ -1,11 +1,13 @@
 import asyncio
 import base64
+from collections.abc import Iterator
 import json
+from typing import Any
 
+from authlib.jose import JsonWebKey, JsonWebToken, JWTClaims
+from fastapi.testclient import TestClient
 import httpx
 import pytest
-from authlib.jose import JsonWebKey, JsonWebToken
-from fastapi.testclient import TestClient
 
 from depot_server.auth.directory.authentik import AuthentikDirectory
 from depot_server.auth.verifier import InvalidToken, TokenVerifier
@@ -16,25 +18,25 @@ from tests.integration.fake_idp.app import app
 client = TestClient(app)
 
 
-def _mint(body: dict) -> str:
+def _mint(body: dict[str, Any]) -> str:
     resp = client.post("/test/token", json=body)
     assert resp.status_code == 200
     return resp.json()["access_token"]
 
 
-def _decode(token: str):
+def _decode(token: str) -> JWTClaims:
     keys = JsonWebKey.import_key_set(client.get("/jwks").json())
     return JsonWebToken(["RS256"]).decode(token, keys)
 
 
-def test_discovery_points_to_jwks():
+def test_discovery_points_to_jwks() -> None:
     data = client.get("/.well-known/openid-configuration").json()
     assert data["issuer"] == "http://fake-idp:8080"
     assert data["jwks_uri"] == "http://fake-idp:8080/jwks"
     assert data["id_token_signing_alg_values_supported"] == ["RS256"]
 
 
-def test_token_verifies_against_jwks():
+def test_token_verifies_against_jwks() -> None:
     token = _mint({"roles": ["admin"], "teams": ["t1"]})
     claims = _decode(token)
     claims.validate()
@@ -49,7 +51,7 @@ def test_token_verifies_against_jwks():
     assert "d" not in jwk
 
 
-def test_defaults_empty_roles_and_teams():
+def test_defaults_empty_roles_and_teams() -> None:
     claims = _decode(_mint({}))
     assert claims["roles"] == []
     assert claims["teams"] == []
@@ -57,7 +59,7 @@ def test_defaults_empty_roles_and_teams():
     assert claims["exp"] - claims["iat"] == 3600
 
 
-def test_overrides_and_extra():
+def test_overrides_and_extra() -> None:
     claims = _decode(
         _mint(
             {
@@ -80,25 +82,25 @@ AUTH = {"Authorization": "Bearer integration-token"}
 
 
 @pytest.fixture(autouse=True)
-def _reset_users():
+def _reset_users() -> Iterator[None]:
     client.delete("/test/users")
     yield
     client.delete("/test/users")
 
 
-def test_unknown_key_token_not_in_jwks():
+def test_unknown_key_token_not_in_jwks() -> None:
     token = _mint({"sign_with_unknown_key": True})
     kids = {k["kid"] for k in client.get("/jwks").json()["keys"]}
     hdr = json.loads(base64.urlsafe_b64decode(token.split(".")[0] + "=="))
     assert hdr["kid"] not in kids
 
 
-def test_users_api_requires_token():
+def test_users_api_requires_token() -> None:
     assert client.get("/api/v3/core/users/").status_code == 401
     assert client.get("/api/v3/core/users/", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
-def test_register_and_list_users_shape():
+def test_register_and_list_users_shape() -> None:
     reg = client.post(
         "/test/users",
         json={"uuid": "u1", "name": "Ann", "username": "ann", "email": "a@b.c", "locale": "de_de",
@@ -113,11 +115,11 @@ def test_register_and_list_users_shape():
     assert sorted(g["name"] for g in u["groups_obj"]) == ["depot-role-manager", "depot-team-t1"]
 
 
-def test_uuid_filter_and_is_active():
+def test_uuid_filter_and_is_active() -> None:
     client.post("/test/users", json={"uuid": "a"})
     client.post("/test/users", json={"uuid": "b", "is_active": False})
 
-    def ids(**params):
+    def ids(**params: str) -> list[str]:
         return [u["uuid"] for u in client.get("/api/v3/core/users/", headers=AUTH, params=params).json()["results"]]
     assert ids() == ["a", "b"]
     assert ids(uuid="b") == ["b"]
@@ -125,7 +127,7 @@ def test_uuid_filter_and_is_active():
     assert ids(uuid="zzz") == []
 
 
-def test_pagination_next():
+def test_pagination_next() -> None:
     for i in range(3):
         client.post("/test/users", json={"uuid": f"u{i}"})
     p1 = client.get("/api/v3/core/users/", headers=AUTH, params={"page_size": 2}).json()
@@ -138,12 +140,12 @@ def _asgi_http() -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=idp_module.app), base_url=idp_module.ISSUER)
 
 
-def test_authentik_directory_against_fake_idp():
+def test_authentik_directory_against_fake_idp() -> None:
     client.post("/test/users", json={"uuid": "00000000-0000-4000-8000-0000000000a1", "name": "Ann", "email": "a@b.c",
                                      "locale": "de_de", "roles": ["manager"], "teams": ["t1", "t2"]})
     client.post("/test/users", json={"uuid": "gone", "is_active": False})
 
-    async def run():
+    async def run() -> None:
         async with _asgi_http() as http:
             d = AuthentikDirectory(
                 AuthentikDirectoryConfig(base_url="http://fake-idp:8080", token="integration-token"), http
@@ -162,13 +164,13 @@ def test_authentik_directory_against_fake_idp():
     asyncio.run(run())
 
 
-def test_token_verifier_against_fake_idp():
+def test_token_verifier_against_fake_idp() -> None:
     good = _mint({"roles": ["admin"]})
     unknown = _mint({"sign_with_unknown_key": True})
     wrong_aud = _mint({"aud": "other"})
     expired = _mint({"exp_in": -3600})
 
-    async def run():
+    async def run() -> None:
         async with _asgi_http() as http:
             v = TokenVerifier(
                 idp_module.ISSUER + "/.well-known/openid-configuration", "depot-it", http

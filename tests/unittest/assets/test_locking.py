@@ -3,8 +3,8 @@ import asyncio
 from depot_server.logic.assets.locking import dedup_lock
 
 
-def test_dedup_lock_is_per_loop():
-    async def use():
+def test_dedup_lock_is_per_loop() -> None:
+    async def use() -> asyncio.Lock:
         lock = dedup_lock()
         async with lock:
             pass

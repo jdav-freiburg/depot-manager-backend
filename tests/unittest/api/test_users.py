@@ -1,6 +1,8 @@
-import pytest
+from collections.abc import Iterator
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 
 from depot_server.api.users import router
 from depot_server.auth import CurrentUser
@@ -14,28 +16,38 @@ def _user(*roles: str) -> CurrentUser:
 
 
 class _Down:
-    async def get_user(self, user_id):
+    async def get_user(self, user_id: str) -> DirectoryUser | None:
         raise DirectoryUnavailable()
 
-    async def list_users(self):
+    async def list_users(self) -> list[DirectoryUser]:
         raise DirectoryUnavailable()
+
+
+class _Client(TestClient):
+    """Test client that can switch the logged-in user."""
+
+    def __init__(self, app: FastAPI) -> None:
+        super().__init__(app)
+        self._app = app
+
+    def login(self, user: CurrentUser) -> None:
+        self._app.dependency_overrides[get_current_user] = lambda: user
 
 
 @pytest.fixture
-def client():
+def client() -> Iterator[_Client]:
     app = FastAPI()
     app.include_router(router)
     set_user_directory(InMemoryDirectory([
         DirectoryUser(id='u1', name='One', email='one@example.com', roles=('user',)),
         DirectoryUser(id='u2', name='Two', email=None),
     ]))
-    c = TestClient(app)
-    c.login = lambda u: app.dependency_overrides.__setitem__(get_current_user, lambda: u)
+    c = _Client(app)
     yield c
     set_user_directory(None)
 
 
-def test_users_list_requires_permission(client):
+def test_users_list_requires_permission(client: _Client) -> None:
     client.login(_user('user'))
     assert client.get('/users').status_code == 403
     client.login(_user('admin'))
@@ -45,19 +57,19 @@ def test_users_list_requires_permission(client):
     assert res.json()[0]['email'] == 'one@example.com'
 
 
-def test_users_list_directory_down_503(client):
+def test_users_list_directory_down_503(client: _Client) -> None:
     set_user_directory(_Down())
     client.login(_user('admin'))
     assert client.get('/users').status_code == 503
 
 
-def test_get_user(client):
+def test_get_user(client: _Client) -> None:
     client.login(_user('user'))
     res = client.get('/users/u1')
     assert res.status_code == 200 and res.json()['sub'] == 'u1'
 
 
-def _full_directory():
+def _full_directory() -> None:
     set_user_directory(InMemoryDirectory([
         DirectoryUser(
             id='u3', name='Three', email='three@example.com', phone_number='+49 123',
@@ -66,7 +78,7 @@ def _full_directory():
     ]))
 
 
-def test_get_user_without_user_list_hides_roles_teams(client):
+def test_get_user_without_user_list_hides_roles_teams(client: _Client) -> None:
     _full_directory()
     client.login(_user('user'))
     res = client.get('/users/u3')
@@ -81,7 +93,7 @@ def test_get_user_without_user_list_hides_roles_teams(client):
     assert body['picture'] is None
 
 
-def test_get_user_with_user_list_full(client):
+def test_get_user_with_user_list_full(client: _Client) -> None:
     _full_directory()
     client.login(_user('admin'))
     res = client.get('/users/u3')
@@ -92,25 +104,25 @@ def test_get_user_with_user_list_full(client):
     assert body['picture'] == 'https://example.com/p.png'
 
 
-def test_get_user_unknown_404(client):
+def test_get_user_unknown_404(client: _Client) -> None:
     client.login(_user('user'))
     assert client.get('/users/zzz').status_code == 404
 
 
-def test_get_user_directory_down_503(client):
+def test_get_user_directory_down_503(client: _Client) -> None:
     set_user_directory(_Down())
     client.login(_user('user'))
     assert client.get('/users/u1').status_code == 503
 
 
-def test_users_503_logs_cause(client, caplog):
+def test_users_503_logs_cause(client: _Client, caplog: pytest.LogCaptureFixture) -> None:
     import logging
 
     class _D:
-        async def list_users(self):
+        async def list_users(self) -> list[DirectoryUser]:
             raise DirectoryUnavailable("cause-xyz")
 
-        async def get_user(self, user_id):
+        async def get_user(self, user_id: str) -> DirectoryUser | None:
             raise DirectoryUnavailable("cause-xyz")
 
     set_user_directory(_D())

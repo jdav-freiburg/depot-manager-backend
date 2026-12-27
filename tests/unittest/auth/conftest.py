@@ -1,12 +1,13 @@
 import asyncio
-import time
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+import time
+from typing import Any
 
+from authlib.jose import JsonWebKey, RSAKey, jwt
 import httpx
 import pytest
 import pytest_asyncio
-from authlib.jose import JsonWebKey, jwt
 
 ISSUER = "https://idp.test"
 AUDIENCE = "depot-aud"
@@ -14,12 +15,12 @@ METADATA_URL = f"{ISSUER}/.well-known/openid-configuration"
 JWKS_URL = f"{ISSUER}/jwks"
 
 
-def generate_rsa_key(kid: str) -> Any:
+def generate_rsa_key(kid: str) -> RSAKey:
     return JsonWebKey.generate_key("RSA", 2048, is_private=True, options={"kid": kid})
 
 
 @pytest.fixture(scope="session")
-def rsa_key() -> Any:
+def rsa_key() -> RSAKey:
     return generate_rsa_key("key-1")
 
 
@@ -36,12 +37,12 @@ def base_claims() -> dict[str, Any]:
 
 
 @pytest.fixture
-def make_token(rsa_key: Any) -> Callable[..., str]:
+def make_token(rsa_key: RSAKey) -> Callable[..., str]:
     def _make(
         claims: dict[str, Any],
-        key: Any = None,
+        key: RSAKey | None = None,
         alg: str = "RS256",
-        headers: Optional[dict[str, Any]] = None,
+        headers: dict[str, Any] | None = None,
     ) -> str:
         signing_key = key if key is not None else rsa_key
         header: dict[str, Any] = {"alg": alg}
@@ -64,7 +65,7 @@ def make_token(rsa_key: Any) -> Callable[..., str]:
 class FakeIdp:
     keys: list[Any]
     requests: dict[str, int] = field(default_factory=lambda: {"metadata": 0, "jwks": 0})
-    fail_with: Optional[Exception] = None
+    fail_with: Exception | None = None
     status_code: int = 200
     delay: float = 0
 
@@ -91,11 +92,11 @@ class FakeIdp:
 
 
 @pytest.fixture
-def idp(rsa_key: Any) -> FakeIdp:
+def idp(rsa_key: RSAKey) -> FakeIdp:
     return FakeIdp(keys=[rsa_key])
 
 
 @pytest_asyncio.fixture
-async def http(idp: FakeIdp):
+async def http(idp: FakeIdp) -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(transport=httpx.MockTransport(idp.handler)) as client:
         yield client

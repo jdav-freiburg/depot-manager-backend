@@ -4,9 +4,10 @@ The tests expect the docker compose stack in this folder to be running
 (`make integration_up`, or just `make integration`).
 """
 import asyncio
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 import socket
 import time
-from typing import AsyncIterator, Callable, Iterator, Sequence
+from typing import Any
 
 import asyncpg
 import httpx
@@ -17,6 +18,11 @@ from . import settings
 from .artifacts import database
 from .artifacts import tokens
 from .artifacts.mailbox import Mailbox
+
+
+# Client factory fixtures
+ApiAs = Callable[..., httpx.Client]
+Anon = Callable[..., httpx.Client]
 
 
 def _base_url(version: str) -> str:
@@ -74,7 +80,7 @@ def stack_ready() -> None:
 
 
 @pytest.fixture(autouse=True)
-def clean_db(stack_ready) -> None:
+def clean_db(stack_ready: None) -> None:
     """Start every test with empty tables (schema and migration state are kept)."""
     async def run() -> None:
         conn = await database.connect(settings.DB_DSN)
@@ -87,14 +93,15 @@ def clean_db(stack_ready) -> None:
 
 
 @pytest.fixture
-def api_as(stack_ready) -> Iterator[Callable[..., httpx.Client]]:
+def api_as(stack_ready: None) -> Iterator[ApiAs]:
     """Factory for authenticated clients: ``api_as(roles=["admin"], sub="x", version="v1", **claims)``.
 
     Tokens are minted per call (function scope), so a restarted IdP never leaves stale tokens.
     """
     clients: list[httpx.Client] = []
 
-    def factory(roles: Sequence[str] = (), sub: str = "it-user", version: str = "v2", **claims) -> httpx.Client:
+    def factory(roles: Sequence[str] = (), sub: str = "it-user", version: str = "v2",
+                **claims: Any) -> httpx.Client:  # Any: claim values are arbitrary JSON
         token = tokens.mint(sub=sub, roles=roles, **claims)
         client = httpx.Client(
             base_url=_base_url(version), timeout=10, headers={"Authorization": f"Bearer {token}"}
@@ -110,7 +117,7 @@ def api_as(stack_ready) -> Iterator[Callable[..., httpx.Client]]:
 
 
 @pytest.fixture
-def anon(stack_ready) -> Iterator[Callable[..., httpx.Client]]:
+def anon(stack_ready: None) -> Iterator[Anon]:
     """Factory for clients without Authorization header: ``anon(version="v2")``."""
     clients: list[httpx.Client] = []
 
@@ -127,13 +134,13 @@ def anon(stack_ready) -> Iterator[Callable[..., httpx.Client]]:
 
 
 @pytest.fixture
-def api(api_as) -> httpx.Client:
+def api(api_as: ApiAs) -> httpx.Client:
     """v2 API client authenticated as admin."""
     return api_as(roles=["admin"])
 
 
 @pytest_asyncio.fixture
-async def db(stack_ready) -> AsyncIterator[asyncpg.Connection]:
+async def db(stack_ready: None) -> AsyncIterator[asyncpg.Connection]:
     """Direct connection to the backend's Postgres to verify persisted state."""
     conn = await database.connect(settings.DB_DSN)
     try:
@@ -143,7 +150,7 @@ async def db(stack_ready) -> AsyncIterator[asyncpg.Connection]:
 
 
 @pytest.fixture
-def mailbox(stack_ready) -> Iterator[Mailbox]:
+def mailbox(stack_ready: None) -> Iterator[Mailbox]:
     """Mails caught by Mailpit; emptied before each test."""
     box = Mailbox(settings.MAILPIT_URL)
     box.clear()

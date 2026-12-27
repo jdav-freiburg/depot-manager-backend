@@ -1,17 +1,24 @@
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from depot_server.config.config import AssetsConfig
+from depot_server.logic.assets.storage import LocalStorage
 from depot_server.worker import app, asset_tasks
 
 
-def test_tasks_registered():
+def test_tasks_registered() -> None:
     assert {"asset.sweep_unreferenced", "asset.purge_bin"} <= set(app.tasks)
 
 
-def test_app_settings():
+def test_app_settings() -> None:
     assert app.conf.task_acks_late is True
     assert app.conf.worker_prefetch_multiplier == 1
     assert app.conf.timezone == "UTC"
 
 
-def test_beat_schedule():
+def test_beat_schedule() -> None:
     s = app.conf.beat_schedule
     assert s["asset.sweep_unreferenced"]["schedule"] == 3600
     assert s["asset.sweep_unreferenced"]["task"] == "asset.sweep_unreferenced"
@@ -20,10 +27,10 @@ def test_beat_schedule():
     assert purge.hour == {3} and purge.minute == {0}
 
 
-def test_sweep_task_calls_lifecycle(monkeypatch):
-    calls = []
+def test_sweep_task_calls_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[AssetsConfig] = []
 
-    async def fake(cfg, now=None):
+    async def fake(cfg: AssetsConfig, now: datetime | None = None) -> int:
         calls.append(cfg)
         return 7
 
@@ -33,10 +40,10 @@ def test_sweep_task_calls_lifecycle(monkeypatch):
     assert len(calls) == 1
 
 
-def test_purge_task_calls_lifecycle(monkeypatch, tmp_path):
-    calls = []
+def test_purge_task_calls_lifecycle(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[LocalStorage, AssetsConfig]] = []
 
-    async def fake(storage, cfg, now=None):
+    async def fake(storage: LocalStorage, cfg: AssetsConfig, now: datetime | None = None) -> int:
         calls.append((storage, cfg))
         return 2
 
