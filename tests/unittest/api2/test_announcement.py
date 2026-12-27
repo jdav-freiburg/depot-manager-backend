@@ -35,8 +35,8 @@ def test_get_announcements_calls_repo(client):
     mock_db_announcement.is_visible = True
     mock_db_announcement.is_pinned = False
 
-    with patch("depot_server.api2.announcement.NewsRepo.get_all_announcements", new_callable=AsyncMock) as mock_get_all:
-        with patch("depot_server.api2.announcement.announcement_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.announcement.NewsRepo.get_all_announcements", new_callable=AsyncMock) as mock_get_all:
+        with patch("depot_server.logic.announcement.announcement_from_orm") as mock_from_orm:
             mock_get_all.return_value = [mock_db_announcement]
             mock_announcement = MagicMock(spec=Announcement)
             mock_from_orm.return_value = mock_announcement
@@ -66,8 +66,8 @@ def test_get_announcement_by_id_calls_repo(client):
     mock_db_announcement.is_visible = True
     mock_db_announcement.is_pinned = False
 
-    with patch("depot_server.api2.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.announcement.announcement_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.announcement.announcement_from_orm") as mock_from_orm:
             mock_get.return_value = mock_db_announcement
             mock_announcement = MagicMock(spec=Announcement)
             mock_from_orm.return_value = mock_announcement
@@ -83,7 +83,7 @@ def test_get_announcement_not_found(client):
     """Test GET /announcement/{id} returns 404 when announcement not found"""
     announcement_id = uuid4()
 
-    with patch("depot_server.api2.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = None
         response = client.get(f"/announcement/{announcement_id}")
 
@@ -108,8 +108,8 @@ def test_create_announcement_calls_repo(client):
     mock_db_announcement.is_visible = True
     mock_db_announcement.is_pinned = False
 
-    with patch("depot_server.api2.announcement.NewsRepo.create_announcement", new_callable=AsyncMock) as mock_create:
-        with patch("depot_server.api2.announcement.announcement_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.announcement.NewsRepo.create_announcement", new_callable=AsyncMock) as mock_create:
+        with patch("depot_server.logic.announcement.announcement_from_orm") as mock_from_orm:
             mock_create.return_value = mock_db_announcement
             mock_announcement = MagicMock(spec=Announcement)
             mock_from_orm.return_value = mock_announcement
@@ -151,8 +151,8 @@ def test_update_announcement_calls_repo(client):
     mock_db_announcement.is_visible = False
     mock_db_announcement.is_pinned = True
 
-    with patch("depot_server.api2.announcement.NewsRepo.update_announcement", new_callable=AsyncMock) as mock_update:
-        with patch("depot_server.api2.announcement.announcement_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.announcement.NewsRepo.update_announcement", new_callable=AsyncMock) as mock_update:
+        with patch("depot_server.logic.announcement.announcement_from_orm") as mock_from_orm:
             mock_update.return_value = mock_db_announcement
             mock_announcement = MagicMock(spec=Announcement)
             mock_from_orm.return_value = mock_announcement
@@ -182,7 +182,7 @@ def test_delete_announcement_calls_repo(client):
     """Test DELETE /announcement/{id} calls NewsRepo.delete_announcement with correct id"""
     announcement_id = uuid4()
 
-    with patch("depot_server.api2.announcement.NewsRepo.delete_announcement", new_callable=AsyncMock) as mock_delete:
+    with patch("depot_server.logic.announcement.NewsRepo.delete_announcement", new_callable=AsyncMock) as mock_delete:
         mock_delete.return_value = None
         response = client.delete(f"/announcement/{announcement_id}")
 
@@ -207,8 +207,8 @@ def test_announcement_from_orm_mocked(client):
     mock_db_announcement.is_visible = True
     mock_db_announcement.is_pinned = False
 
-    with patch("depot_server.api2.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.announcement.announcement_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.announcement.NewsRepo.get_announcement_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.announcement.announcement_from_orm") as mock_from_orm:
             mock_get.return_value = mock_db_announcement
             mock_announcement = MagicMock(spec=Announcement)
             mock_from_orm.return_value = mock_announcement

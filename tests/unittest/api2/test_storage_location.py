@@ -30,9 +30,9 @@ def test_get_storage_locations_calls_repo(client):
     model_loc = StorageLocation(id=loc_id, name="Loc A", description="Desc A", map_item=None,
                                 is_subject_to_issuance=False)
 
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.Db_type.all",
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.Db_type.all",
                new_callable=AsyncMock) as mock_all:
-        with patch("depot_server.api2.storage_location.storage_location_from_orm") as mock_from_orm:
+        with patch("depot_server.logic.storage_location.storage_location_from_orm") as mock_from_orm:
             mock_all.return_value = [mock_db_loc]
             mock_from_orm.return_value = model_loc
 
@@ -58,8 +58,8 @@ def test_get_storage_location_by_id_calls_repo(client):
     model_loc = StorageLocation(id=loc_id, name="Loc B", description="Desc B", map_item=None,
                                 is_subject_to_issuance=True)
 
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.storage_location.storage_location_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.storage_location.storage_location_from_orm") as mock_from_orm:
             mock_get.return_value = mock_db_loc
             mock_from_orm.return_value = model_loc
 
@@ -74,7 +74,7 @@ def test_get_storage_location_by_id_calls_repo(client):
 
 def test_get_storage_location_not_found(client):
     loc_id = uuid4()
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = None
         response = client.get(f"/storage_location/{loc_id}")
         assert response.status_code == 404
@@ -95,8 +95,8 @@ def test_create_storage_location_calls_repo(client):
     model_loc = StorageLocation(id=loc_id, name="New Loc", description="New Desc", map_item=None,
                                 is_subject_to_issuance=False)
 
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.create", new_callable=AsyncMock) as mock_create:
-        with patch("depot_server.api2.storage_location.storage_location_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.create", new_callable=AsyncMock) as mock_create:
+        with patch("depot_server.logic.storage_location.storage_location_from_orm") as mock_from_orm:
             mock_create.return_value = mock_db_loc
             mock_from_orm.return_value = model_loc
 
@@ -124,9 +124,9 @@ def test_update_storage_location_calls_repo_and_saves(client):
     model_loc = StorageLocation(id=loc_id, name="Updated", description="Updated Desc", map_item=None,
                                 is_subject_to_issuance=True)
 
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.storage_location.StorageLocationRepo.save", new_callable=AsyncMock) as mock_save:
-            with patch("depot_server.api2.storage_location.storage_location_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.storage_location.StorageLocationRepo.save", new_callable=AsyncMock) as mock_save:
+            with patch("depot_server.logic.storage_location.storage_location_from_orm") as mock_from_orm:
                 mock_get.return_value = mock_db_loc
                 mock_from_orm.return_value = model_loc
 
@@ -147,11 +147,11 @@ def test_update_storage_location_calls_repo_and_saves(client):
 
 def test_delete_storage_location_calls_repo(client):
     loc_id = uuid4()
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.delete_by_id",
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.delete_by_id",
                new_callable=AsyncMock) as mock_delete, \
-            patch("depot_server.api2.storage_location.StorageLocationRepo.get_by_id",
+            patch("depot_server.logic.storage_location.StorageLocationRepo.get_by_id",
                   new_callable=AsyncMock) as mock_get, \
-            patch("depot_server.api2.storage_location.lifecycle.set_location_map",
+            patch("depot_server.logic.storage_location.lifecycle.set_location_map",
                   new_callable=AsyncMock) as mock_release:
         response = client.delete(f"/storage_location/{loc_id}")
         mock_release.assert_called_once_with(mock_get.return_value, None)
@@ -242,6 +242,6 @@ async def test_create_stores_is_subject_to_issuance(maps):
 
 @pytest.mark.asyncio
 async def test_create_with_invalid_map_never_creates_row(maps):
-    with patch("depot_server.api2.storage_location.StorageLocationRepo.create", new_callable=AsyncMock) as create:
+    with patch("depot_server.logic.storage_location.StorageLocationRepo.create", new_callable=AsyncMock) as create:
         assert (await maps.post("/storage_location", json=_loc(str(uuid4())))).status_code == 400
         create.assert_not_called()

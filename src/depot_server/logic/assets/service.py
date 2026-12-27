@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
+from depot_server.api2.models.asset import Visibility as ApiVisibility
 from depot_server.auth import CurrentUser
 from depot_server.config.config import AssetsConfig
 from depot_server.db2.models import Asset
@@ -116,9 +117,10 @@ class AssetService:
     # ---- create --------------------------------------------------------
 
     async def upload(self, user: CurrentUser, chunks: AsyncIterator[bytes], filename: str | None,
-                     asset_type: str, visibility: Visibility | None, description: str | None,
-                     item_id: UUID | None) -> UploadResult:
+                     asset_type: str, visibility: Visibility | ApiVisibility | None,
+                     description: str | None, item_id: UUID | None) -> UploadResult:
         _check_text(description, "description")
+        visibility = Visibility(visibility) if visibility is not None else None
         filename = _clean_filename(filename)
         atype = await self._asset_type(asset_type)
         requested = visibility or Visibility(atype.default_visibility)
@@ -155,9 +157,10 @@ class AssetService:
         return result
 
     async def add_external(self, user: CurrentUser, url: str, asset_type: str,
-                           visibility: Visibility | None, description: str | None,
+                           visibility: Visibility | ApiVisibility | None, description: str | None,
                            item_id: UUID | None) -> UploadResult:
         _check_text(description, "description")
+        visibility = Visibility(visibility) if visibility is not None else None
         try:
             _check_text(url, "url")
             parsed = urlparse(url)
@@ -186,8 +189,9 @@ class AssetService:
     # ---- update --------------------------------------------------------
 
     async def update(self, user: CurrentUser, asset_id: UUID, description: str | None = ...,  # type: ignore[assignment]
-                     visibility: Visibility | None = None, asset_type: str | None = None) -> Asset:
+                     visibility: Visibility | ApiVisibility | None = None, asset_type: str | None = None) -> Asset:
         """`description=...` (default) leaves it unchanged; None clears it. Writes only the changed columns."""
+        visibility = Visibility(visibility) if visibility is not None else None
         await self.get_readable(user, asset_id)
         values: dict = {}
         if asset_type is not None:

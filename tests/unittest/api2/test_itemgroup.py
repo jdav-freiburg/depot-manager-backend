@@ -29,8 +29,8 @@ def test_get_item_groups_calls_repo(client):
 
     model_ig = ItemGroup(id=ig_id, name="Group A", id_prefix="GA", description="First group")
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.get_all", new_callable=AsyncMock) as mock_get_all:
-        with patch("depot_server.api2.item_group.item_group_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.get_all", new_callable=AsyncMock) as mock_get_all:
+        with patch("depot_server.logic.item_group.item_group_from_orm") as mock_from_orm:
             mock_get_all.return_value = [mock_db_ig]
             mock_from_orm.return_value = model_ig
 
@@ -55,8 +55,8 @@ def test_get_item_group_by_id_calls_repo(client):
 
     model_ig = ItemGroup(id=ig_id, name="Single Group", id_prefix="SG", description="A single group")
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.item_group.item_group_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.item_group.item_group_from_orm") as mock_from_orm:
             mock_get.return_value = mock_db_ig
             mock_from_orm.return_value = model_ig
 
@@ -74,7 +74,7 @@ def test_get_item_group_not_found(client):
     """Test GET /item_group/{id} returns 404 when not found"""
     ig_id = uuid4()
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = None
         response = client.get(f"/item_group/{ig_id}")
 
@@ -93,8 +93,8 @@ def test_create_item_group_calls_repo(client):
 
     model_ig = ItemGroup(id=ig_id, name="New Group", id_prefix="NG", description="Newly created group")
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.create", new_callable=AsyncMock) as mock_create:
-        with patch("depot_server.api2.item_group.item_group_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.create", new_callable=AsyncMock) as mock_create:
+        with patch("depot_server.logic.item_group.item_group_from_orm") as mock_from_orm:
             mock_create.return_value = mock_db_ig
             mock_from_orm.return_value = model_ig
 
@@ -125,8 +125,8 @@ def test_update_item_group_calls_repo(client):
 
     model_ig = ItemGroup(id=ig_id, name="Updated Group", id_prefix="UG", description="Updated description")
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.update_item_group", new_callable=AsyncMock) as mock_update:
-        with patch("depot_server.api2.item_group.item_group_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.update_item_group", new_callable=AsyncMock) as mock_update:
+        with patch("depot_server.logic.item_group.item_group_from_orm") as mock_from_orm:
             mock_update.return_value = mock_db_ig
             mock_from_orm.return_value = model_ig
 
@@ -152,7 +152,7 @@ def test_delete_item_group_calls_repo(client):
     """Test DELETE /item_group/{id} calls ItemGroupRepo.delete_by_id with correct id"""
     ig_id = uuid4()
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.delete_by_id", new_callable=AsyncMock) as mock_delete:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.delete_by_id", new_callable=AsyncMock) as mock_delete:
         mock_delete.return_value = None
         response = client.delete(f"/item_group/{ig_id}")
 
@@ -171,8 +171,8 @@ def test_item_group_from_orm_called(client):
 
     model_ig = ItemGroup(id=ig_id, name="Test Group", id_prefix="TG", description="Test description")
 
-    with patch("depot_server.api2.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
-        with patch("depot_server.api2.item_group.item_group_from_orm") as mock_from_orm:
+    with patch("depot_server.logic.item_group.ItemGroupRepo.get_by_id", new_callable=AsyncMock) as mock_get:
+        with patch("depot_server.logic.item_group.item_group_from_orm") as mock_from_orm:
             mock_get.return_value = mock_db_ig
             mock_from_orm.return_value = model_ig
 

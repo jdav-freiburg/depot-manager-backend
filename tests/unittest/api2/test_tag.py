@@ -60,7 +60,7 @@ def test_get_tags_calls_repo_get_all(client):
     mock_db_tag.description = "test desc"
     mock_db_tag.color = "#abcdef"
 
-    with patch("depot_server.api2.tag.TagRepo.get_all_tags", new_callable=AsyncMock) as mock_get_all:
+    with patch("depot_server.logic.tag.TagRepo.get_all_tags", new_callable=AsyncMock) as mock_get_all:
         mock_get_all.return_value = [mock_db_tag]
         response = client.get("/tag")
 
@@ -82,7 +82,7 @@ def test_get_tag_by_id_calls_repo(client):
     mock_db_tag.description = "desc"
     mock_db_tag.color = "#ff0000"
 
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = mock_db_tag
         response = client.get(f"/tag/{tag_id}")
 
@@ -98,7 +98,7 @@ def test_get_tag_not_found(client):
     """Test GET /tag/{tag_id} returns 404 when tag not found"""
     tag_id = uuid4()
 
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = None
         response = client.get(f"/tag/{tag_id}")
 
@@ -115,7 +115,7 @@ def test_create_tag_calls_repo(client):
     mock_db_tag.description = "new desc"
     mock_db_tag.color = "#123456"
 
-    with patch("depot_server.api2.tag.TagRepo.create_tag", new_callable=AsyncMock) as mock_create:
+    with patch("depot_server.logic.tag.TagRepo.create_tag", new_callable=AsyncMock) as mock_create:
         mock_create.return_value = mock_db_tag
 
         payload = {"name": "new_tag", "description": "new desc", "color": "#123456"}
@@ -143,7 +143,7 @@ def test_update_tag_calls_repo(client):
     mock_db_tag.description = "updated desc"
     mock_db_tag.color = "#aabbcc"
 
-    with patch("depot_server.api2.tag.TagRepo.update_tag", new_callable=AsyncMock) as mock_update:
+    with patch("depot_server.logic.tag.TagRepo.update_tag", new_callable=AsyncMock) as mock_update:
         mock_update.return_value = mock_db_tag
 
         payload = {"name": "updated_tag", "description": "updated desc", "color": "#AABBCC"}
@@ -168,7 +168,7 @@ def test_delete_tag_calls_repo(client):
     """Test DELETE /tag/{tag_id} calls TagRepo.delete_tag with correct id"""
     tag_id = uuid4()
 
-    with patch("depot_server.api2.tag.TagRepo.delete_tag", new_callable=AsyncMock) as mock_delete:
+    with patch("depot_server.logic.tag.TagRepo.delete_tag", new_callable=AsyncMock) as mock_delete:
         mock_delete.return_value = None
         response = client.delete(f"/tag/{tag_id}")
 
@@ -186,7 +186,7 @@ def test_get_tag_response_normalizes_color(client):
     mock_db_tag.description = "desc"
     mock_db_tag.color = "#FF00FF"  # Uppercase hex
 
-    with patch("depot_server.api2.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
+    with patch("depot_server.logic.tag.TagRepo.get_tag_by_id", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = mock_db_tag
         response = client.get(f"/tag/{tag_id}")
 
