@@ -1,4 +1,3 @@
-from datetime import datetime
 from unittest.mock import AsyncMock, patch, MagicMock
 from uuid import uuid4
 
@@ -83,7 +82,6 @@ def test_get_storage_location_not_found(client):
 
 def test_create_storage_location_calls_repo(client):
     loc_id = uuid4()
-    now = datetime.now()
 
     mock_db_loc = MagicMock()
     mock_db_loc.pk = loc_id

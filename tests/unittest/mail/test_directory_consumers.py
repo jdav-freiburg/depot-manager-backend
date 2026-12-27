@@ -4,16 +4,16 @@ from uuid import uuid4
 
 import pytest
 
-pytestmark = pytest.mark.asyncio
-
 from depot_server.api.models import ReservationState, ReservationType
 from depot_server.auth import CurrentUser
 from depot_server.auth.directory import DirectoryUnavailable, DirectoryUser, InMemoryDirectory, set_user_directory
 from depot_server.db import DbReservation
 from depot_server.helper.user import resolve_user_id_to_name
-from depot_server.mail import manager_item_problem, reservation_item_removed, return_reservation_mail
+from depot_server.mail import reservation_item_removed, return_reservation_mail
 from depot_server.mail.manager_item_problem import ProblemItem, send_manager_item_problem
 from depot_server.mail.mailer import mailer
+
+pytestmark = pytest.mark.asyncio
 
 
 def _du(id: str, *roles: str, email='default', locale='en_us') -> DirectoryUser:

@@ -1,6 +1,16 @@
+import asyncio
+import base64
+import json
+
+import httpx
+import pytest
 from authlib.jose import JsonWebKey, JsonWebToken
 from fastapi.testclient import TestClient
 
+from depot_server.auth.directory.authentik import AuthentikDirectory
+from depot_server.auth.verifier import InvalidToken, TokenVerifier
+from depot_server.config.config import AuthentikDirectoryConfig
+from tests.integration.fake_idp import app as idp_module
 from tests.integration.fake_idp.app import app
 
 client = TestClient(app)
@@ -66,18 +76,6 @@ def test_overrides_and_extra():
 
 # --- unknown key, users API, cross-checks against the real consumers -------------------------
 
-import asyncio
-import base64
-import json
-
-import httpx
-import pytest
-
-from depot_server.auth.directory.authentik import AuthentikDirectory
-from depot_server.auth.verifier import InvalidToken, TokenVerifier
-from depot_server.config.config import AuthentikDirectoryConfig
-from tests.integration.fake_idp import app as idp_module
-
 AUTH = {"Authorization": "Bearer integration-token"}
 
 
@@ -118,6 +116,7 @@ def test_register_and_list_users_shape():
 def test_uuid_filter_and_is_active():
     client.post("/test/users", json={"uuid": "a"})
     client.post("/test/users", json={"uuid": "b", "is_active": False})
+
     def ids(**params):
         return [u["uuid"] for u in client.get("/api/v3/core/users/", headers=AUTH, params=params).json()["results"]]
     assert ids() == ["a", "b"]
@@ -140,8 +139,8 @@ def _asgi_http() -> httpx.AsyncClient:
 
 
 def test_authentik_directory_against_fake_idp():
-    client.post("/test/users", json={"uuid": "00000000-0000-4000-8000-0000000000a1", "name": "Ann", "email": "a@b.c", "locale": "de_de",
-                                     "roles": ["manager"], "teams": ["t1", "t2"]})
+    client.post("/test/users", json={"uuid": "00000000-0000-4000-8000-0000000000a1", "name": "Ann", "email": "a@b.c",
+                                     "locale": "de_de", "roles": ["manager"], "teams": ["t1", "t2"]})
     client.post("/test/users", json={"uuid": "gone", "is_active": False})
 
     async def run():

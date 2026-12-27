@@ -18,7 +18,7 @@ class UnsupportedMediaType(AssetError):
 
 
 class AssetConflict(AssetError):
-    def __init__(self, existing_id: UUID | None, detail: str):
+    def __init__(self, existing_id: UUID | None, detail: str) -> None:
         super().__init__(detail)
         self.existing_id = existing_id
         self.detail = detail

@@ -9,7 +9,7 @@ first call is therefore kept here and re-entered by every later call.
 """
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from celery.signals import worker_process_shutdown
 from tortoise import Tortoise
@@ -24,16 +24,18 @@ _ctx: TortoiseContext | None = None
 
 
 def run(coro_factory: Callable[[], Awaitable[T]]) -> T:
-    global _loop, _ctx
+    global _loop
     if _loop is None or _loop.is_closed():
         _loop = asyncio.new_event_loop()
 
     async def _main() -> T:
         global _ctx
-        if _ctx is None:
+        ctx = _ctx
+        if ctx is None:
             await Tortoise.init(config=config.db.to_tortoise_config())
-            _ctx = get_current_context()
-        with _ctx:
+            # Tortoise.init() has just activated a context, so it is never None here
+            ctx = _ctx = cast(TortoiseContext, get_current_context())
+        with ctx:
             return await coro_factory()
 
     return _loop.run_until_complete(_main())
@@ -51,5 +53,5 @@ def _reset() -> None:
 
 
 @worker_process_shutdown.connect
-def _on_worker_process_shutdown(**_kwargs) -> None:
+def _on_worker_process_shutdown(**_kwargs: object) -> None:
     _reset()

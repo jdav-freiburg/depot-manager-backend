@@ -96,9 +96,11 @@ def test_reads_without_token_are_401(router, list_path, path):
 @pytest.mark.parametrize("router,list_path,path", READS)
 def test_reads_with_any_logged_in_user_are_allowed(router, list_path, path, as_user):
     app = _app(router, as_user)  # authenticated, no roles
-    with patch("depot_server.logic.announcement.NewsRepo.get_all_announcements", new_callable=AsyncMock, return_value=[]), \
+    with patch("depot_server.logic.announcement.NewsRepo.get_all_announcements",
+               new_callable=AsyncMock, return_value=[]), \
          patch("depot_server.logic.item_group.ItemGroupRepo.get_all", new_callable=AsyncMock, return_value=[]), \
-         patch("depot_server.logic.storage_location.StorageLocationRepo.Db_type.all", new_callable=AsyncMock, return_value=[]), \
+         patch("depot_server.logic.storage_location.StorageLocationRepo.Db_type.all",
+               new_callable=AsyncMock, return_value=[]), \
          patch("depot_server.logic.tag.TagRepo.get_all_tags", new_callable=AsyncMock, return_value=[]):
         response = TestClient(app, raise_server_exceptions=False).get(PREFIX + list_path)
     assert response.status_code == 200, response.text

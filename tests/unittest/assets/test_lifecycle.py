@@ -1,15 +1,15 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-
-pytestmark = pytest.mark.asyncio
 
 from depot_server.db2.models.asset.enums import Visibility
 from depot_server.db2.repository.asset.repo_asset import AssetRepo
 from depot_server.db2.repository.item.repo_storage_location import StorageLocationRepo
 from depot_server.logic.assets import lifecycle
 from depot_server.logic.assets.errors import AssetConflict, AssetNotFound, InvalidAssetRequest
+
+pytestmark = pytest.mark.asyncio
 
 PDF = b"%PDF-1.4\nhello\n%%EOF"
 PDF2 = b"%PDF-1.4\nother\n%%EOF"

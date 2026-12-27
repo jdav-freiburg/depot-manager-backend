@@ -6,7 +6,7 @@ from .base import BaseModel
 class User(BaseModel):
     sub: str
     name: str
-    email: Optional[str] = None
+    email: str | None = None
     picture: Optional[str] = None
     phone_number: Optional[str] = None
     roles: Optional[List[str]] = None

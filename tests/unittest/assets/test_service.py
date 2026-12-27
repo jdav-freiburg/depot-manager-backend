@@ -2,12 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
-import pytest_asyncio
 
-pytestmark = pytest.mark.asyncio
-
-from depot_server.auth import CurrentUser
-from depot_server.auth.permissions import resolve_permissions
 from depot_server.db2.models.asset.enums import PreviewStatus, Visibility
 from depot_server.db2.repository.asset.repo_asset import AssetRepo
 from depot_server.logic.assets import preview_hook
@@ -16,6 +11,8 @@ from depot_server.logic.assets.errors import (
 )
 from depot_server.logic.assets.service import AssetService
 from depot_server.logic.assets.storage import LocalStorage
+
+pytestmark = pytest.mark.asyncio
 
 PDF = b"%PDF-1.4\nhello\n%%EOF"
 PDF2 = b"%PDF-1.4\nother\n%%EOF"
@@ -283,6 +280,7 @@ async def test_upload_failure_after_write_discards_temp(service, manager, assets
 
 async def test_replace_failure_after_write_discards_temp(service, manager, assets_cfg, monkeypatch):
     a = (await up(service, manager)).asset
+
     async def boom(_):
         raise RuntimeError("db down")
     monkeypatch.setattr(AssetRepo, "find_live_by_hash", boom)

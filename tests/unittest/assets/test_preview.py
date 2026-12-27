@@ -4,12 +4,12 @@ from uuid import uuid4
 import pytest
 from PIL import Image
 
-pytestmark = pytest.mark.asyncio
-
 from depot_server.db2.models.asset.enums import PreviewStatus
 from depot_server.db2.repository.asset.repo_asset import AssetRepo
 from depot_server.logic.assets.preview import generate_preview
 from depot_server.logic.assets.storage import LocalStorage
+
+pytestmark = pytest.mark.asyncio
 
 PDF = b"%PDF-1.4\nhello\n%%EOF"
 

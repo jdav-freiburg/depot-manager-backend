@@ -506,7 +506,7 @@ async def reservation_action(
                 user.has(Permission.RESERVATION_HANDOUT) or user.has(Permission.RESERVATION_RETURN)
         ):
             raise HTTPException(403, f"Cannot modify {reservation_id}")
-        item_states: Dict[UUID, ReservationState] = {
+        item_states: dict[UUID, ReservationState] = {
             ir.item_id: ir.state
             async for ir in collections.item_reservation_collection.find({'reservation_id': reservation.id})
         }

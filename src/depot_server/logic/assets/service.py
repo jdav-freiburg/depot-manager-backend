@@ -1,6 +1,9 @@
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import EllipsisType
+from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
@@ -8,6 +11,7 @@ from depot_server.api2.models.asset import Visibility as ApiVisibility
 from depot_server.auth import CurrentUser
 from depot_server.config.config import AssetsConfig
 from depot_server.db2.models import Asset
+from depot_server.db2.models.asset.asset_type import AssetType
 from depot_server.db2.models.asset.enums import PreviewStatus, Visibility
 from depot_server.db2.repository.asset.repo_asset import AssetRepo
 from depot_server.db2.repository.asset.repo_asset_type import AssetTypeRepo
@@ -45,18 +49,18 @@ def _clean_filename(filename: str | None) -> str | None:
 
 
 class AssetService:
-    def __init__(self, storage: LocalStorage, cfg: AssetsConfig):
+    def __init__(self, storage: LocalStorage, cfg: AssetsConfig) -> None:
         self.storage = storage
         self.cfg = cfg
 
     @property
-    def dedup_lock(self):
+    def dedup_lock(self) -> asyncio.Lock:
         """Serialises "look up live hash/uri, then insert/save"; one lock per running loop."""
         return _dedup_lock()
 
     # ---- helpers -------------------------------------------------------
 
-    async def _asset_type(self, name: str):
+    async def _asset_type(self, name: str) -> AssetType:
         asset_type = await AssetTypeRepo.get_by_name(name)
         if asset_type is None:
             raise InvalidAssetRequest(f"unknown asset type: {name}")
@@ -188,12 +192,12 @@ class AssetService:
 
     # ---- update --------------------------------------------------------
 
-    async def update(self, user: CurrentUser, asset_id: UUID, description: str | None = ...,  # type: ignore[assignment]
+    async def update(self, user: CurrentUser, asset_id: UUID, description: str | None | EllipsisType = ...,
                      visibility: Visibility | ApiVisibility | None = None, asset_type: str | None = None) -> Asset:
         """`description=...` (default) leaves it unchanged; None clears it. Writes only the changed columns."""
         visibility = Visibility(visibility) if visibility is not None else None
         await self.get_readable(user, asset_id)
-        values: dict = {}
+        values: dict[str, Any] = {}  # Any: column values passed through to the ORM update
         if asset_type is not None:
             values["asset_type_id"] = (await self._asset_type(asset_type)).id
         if description is not ...:

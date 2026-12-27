@@ -1,6 +1,5 @@
 """Simulated current user for local development. Never shipped in the wheel."""
 import os
-from typing import Optional
 
 from fastapi import Header
 
@@ -12,13 +11,13 @@ DEV_USER_NAME = 'Dev User'
 DEV_USER_EMAIL = 'dev@localhost'
 
 
-def _split(value: Optional[str]) -> tuple[str, ...]:
+def _split(value: str | None) -> tuple[str, ...]:
     if not value:
         return ()
     return tuple(part for part in (p.strip() for p in value.split(',')) if part)
 
 
-def simulated_user(x_dev_roles: Optional[str] = Header(None)) -> CurrentUser:
+def simulated_user(x_dev_roles: str | None = Header(None)) -> CurrentUser:
     roles = _split(x_dev_roles) or _split(os.environ.get('DEPOT_DEV_ROLES')) or ('admin',)
     return CurrentUser(
         id=DEV_USER_ID,

@@ -1,5 +1,5 @@
 from datetime import time
-from typing import Optional, List, Any, Literal
+from typing import Optional, List, Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -25,7 +25,7 @@ class OAuth2ClientConfig(BaseModel):
     server_metadata_url: str
     client_id: str = Field(..., min_length=1)
     client_secret: Optional[str] = None
-    audience: Optional[str] = None
+    audience: str | None = None
     roles_claim: str = 'roles'
     teams_claim: str = 'teams'
 
@@ -44,14 +44,15 @@ class AuthentikDirectoryConfig(BaseModel):
 
 class DirectoryConfig(BaseModel):
     type: Literal['authentik', 'memory'] = 'authentik'
-    authentik: Optional[AuthentikDirectoryConfig] = None
+    authentik: AuthentikDirectoryConfig | None = None
 
     @model_validator(mode='after')
-    def _authentik_requires_settings(self):
-        if self.type == 'authentik' and self.authentik is None:
-            raise ValueError("directory.type 'authentik' requires directory.authentik settings")
-        if self.type == "authentik" and (not self.authentik.base_url or not self.authentik.token):
-            raise ValueError("directory.authentik.base_url and directory.authentik.token must not be empty")
+    def _authentik_requires_settings(self) -> Self:
+        if self.type == 'authentik':
+            if self.authentik is None:
+                raise ValueError("directory.type 'authentik' requires directory.authentik settings")
+            if not self.authentik.base_url or not self.authentik.token:
+                raise ValueError("directory.authentik.base_url and directory.authentik.token must not be empty")
         return self
 
 
@@ -89,6 +90,7 @@ class CosmeticsConfig(BaseModel):
                                    description="Default color for tags in hex format, e.g. #FF0000",
                                    max_length=7)
 
+
 class AssetTypeConfig(BaseModel):
     name: str
     description: str
@@ -106,8 +108,8 @@ class AssetsConfig(BaseModel):
     max_upload_mb: int = 50
     unreferenced_grace_hours: int = 24
     bin_retention_days: int = 30
-    types: List[AssetTypeConfig] = Field(default_factory=list)
-    mime_types: List[MimeTypeConfig] = Field(default_factory=list)
+    types: list[AssetTypeConfig] = Field(default_factory=list)
+    mime_types: list[MimeTypeConfig] = Field(default_factory=list)
 
 
 class CeleryConfig(BaseModel):

@@ -1,8 +1,15 @@
+from typing import TYPE_CHECKING
+
 from tortoise import migrations
 from tortoise.migrations import operations as ops
 from depot_server.db2.models.asset.enums import PreviewStatus, Visibility
 from tortoise.fields.base import OnDelete
 from tortoise import fields
+
+if TYPE_CHECKING:
+    from tortoise.migrations.schema_editor import BaseSchemaEditor
+    from tortoise.migrations.schema_generator.state import State
+
 
 class AlterUserIdField(ops.AlterField):
     """UUID -> varchar(255) for the user id columns.
@@ -11,26 +18,28 @@ class AlterUserIdField(ops.AlterField):
     PostgreSQL needs a real ALTER (existing UUIDs are cast to their text form).
     """
 
-    async def _alter(self, state_editor, to_type, using):
+    async def _alter(self, state_editor: 'BaseSchemaEditor | None', to_type: str, using: str) -> None:
         if state_editor is None or state_editor.DIALECT != 'postgres':
             return
         await state_editor._run_sql(
             f'ALTER TABLE "depot_asset" ALTER COLUMN "{self.name}" TYPE {to_type} USING "{self.name}"::{using}'
         )
 
-    async def database_forward(self, app_label, old_state, new_state, state_editor=None):
+    async def database_forward(self, app_label: str, old_state: 'State', new_state: 'State',
+                               state_editor: 'BaseSchemaEditor | None' = None) -> None:
         await self._alter(state_editor, 'VARCHAR(255)', 'text')
 
-    async def database_backward(self, app_label, old_state, new_state, state_editor=None):
+    async def database_backward(self, app_label: str, old_state: 'State', new_state: 'State',
+                                state_editor: 'BaseSchemaEditor | None' = None) -> None:
         await self._alter(state_editor, 'UUID', 'uuid')
 
 
 class Migration(migrations.Migration):
-    dependencies = [('depot', '0004_item_group')]
+    dependencies: list[tuple[str, str]] = [('depot', '0004_item_group')]
 
-    initial = False
+    initial: bool = False
 
-    operations = [
+    operations: list[ops.Operation] = [
         ops.AddField(
             model_name='AllowedMimeType',
             name='preview',
@@ -49,7 +58,16 @@ class Migration(migrations.Migration):
         ops.AlterField(
             model_name='Asset',
             name='mime',
-            field=fields.ForeignKeyField('depot.AllowedMimeType', source_field='mime_id', null=True, description='The mime type of the asset', db_constraint=True, to_field='mime', related_name='assets', on_delete=OnDelete.RESTRICT),
+            field=fields.ForeignKeyField(
+                'depot.AllowedMimeType',
+                source_field='mime_id',
+                null=True,
+                description='The mime type of the asset',
+                db_constraint=True,
+                to_field='mime',
+                related_name='assets',
+                on_delete=OnDelete.RESTRICT,
+            ),
         ),
         AlterUserIdField(
             model_name='Asset',
@@ -59,7 +77,12 @@ class Migration(migrations.Migration):
         ops.AddField(
             model_name='Asset',
             name='deleted_at',
-            field=fields.DatetimeField(null=True, description='When the asset was moved to the bin', auto_now=False, auto_now_add=False),
+            field=fields.DatetimeField(
+                null=True,
+                description='When the asset was moved to the bin',
+                auto_now=False,
+                auto_now_add=False,
+            ),
         ),
         ops.AddField(
             model_name='Asset',
@@ -69,7 +92,13 @@ class Migration(migrations.Migration):
         ops.AddField(
             model_name='Asset',
             name='preview_status',
-            field=fields.CharEnumField(default=PreviewStatus.NONE, db_default=PreviewStatus.NONE, description='State of the preview generation', enum_type=PreviewStatus, max_length=20),
+            field=fields.CharEnumField(  # type: ignore[arg-type]  # stub: CharEnumField() typed as enum
+                default=PreviewStatus.NONE,
+                db_default=PreviewStatus.NONE,
+                description='State of the preview generation',
+                enum_type=PreviewStatus,
+                max_length=20,
+            ),
         ),
         ops.AddField(
             model_name='Asset',
@@ -79,12 +108,22 @@ class Migration(migrations.Migration):
         ops.AddField(
             model_name='Asset',
             name='released_at',
-            field=fields.DatetimeField(null=True, description='When the asset lost its last reference', auto_now=False, auto_now_add=False),
+            field=fields.DatetimeField(
+                null=True,
+                description='When the asset lost its last reference',
+                auto_now=False,
+                auto_now_add=False,
+            ),
         ),
         ops.AddField(
             model_name='Asset',
             name='replaced_at',
-            field=fields.DatetimeField(null=True, description='When the file was last replaced', auto_now=False, auto_now_add=False),
+            field=fields.DatetimeField(
+                null=True,
+                description='When the file was last replaced',
+                auto_now=False,
+                auto_now_add=False,
+            ),
         ),
         ops.AddField(
             model_name='Asset',
@@ -119,11 +158,23 @@ class Migration(migrations.Migration):
         ops.AddField(
             model_name='Asset',
             name='visibility',
-            field=fields.CharEnumField(default=Visibility.MEMBER, db_default=Visibility.MEMBER, description='Who may read the asset', enum_type=Visibility, max_length=20),
+            field=fields.CharEnumField(  # type: ignore[arg-type]  # stub: CharEnumField() typed as enum
+                default=Visibility.MEMBER,
+                db_default=Visibility.MEMBER,
+                description='Who may read the asset',
+                enum_type=Visibility,
+                max_length=20,
+            ),
         ),
         ops.AddField(
             model_name='AssetType',
             name='default_visibility',
-            field=fields.CharEnumField(default=Visibility.MEMBER, db_default=Visibility.MEMBER, description='MEMBER: member\nINTERNAL: internal', enum_type=Visibility, max_length=20),
+            field=fields.CharEnumField(  # type: ignore[arg-type]  # stub: CharEnumField() typed as enum
+                default=Visibility.MEMBER,
+                db_default=Visibility.MEMBER,
+                description='MEMBER: member\nINTERNAL: internal',
+                enum_type=Visibility,
+                max_length=20,
+            ),
         ),
     ]

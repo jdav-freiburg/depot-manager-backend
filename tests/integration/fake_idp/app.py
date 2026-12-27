@@ -138,5 +138,5 @@ def list_users(
             "start_index": start + 1 if users else 0,
             "end_index": min(start + page_size, len(users)),
         },
-        "results": users[start : start + page_size],
+        "results": users[start:start + page_size],
     }
