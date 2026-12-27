@@ -1,4 +1,4 @@
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from depot_server.api2.models.tag import Tag, TagPending
 from depot_server.db2.models.item.tag import Tag as DbTag
@@ -23,7 +23,7 @@ async def get_tag(tag_id: UUID) -> Tag:
 
 
 async def create_tag(tag: TagPending) -> Tag:
-    return tag_from_orm(await TagRepo.create_tag(**tag.model_dump(), tag_id=uuid4()))
+    return tag_from_orm(await TagRepo.create_tag(**tag.model_dump()))
 
 
 async def update_tag(tag_id: UUID, tag: TagPending) -> Tag:
